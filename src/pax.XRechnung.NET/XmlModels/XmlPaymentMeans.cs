@@ -29,6 +29,13 @@ public class XmlPaymentMeans
     public string? PaymentMeansText { get; set; }
 
     /// <summary>
+    /// Remittance information identifying this payment to the seller.
+    /// </summary>
+    [XmlElement("PaymentID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
+    [SpecificationId("BT-83")]
+    public string? PaymentId { get; set; }
+
+    /// <summary>
     /// Information about the payment card used.
     /// </summary>
     [XmlElement("CardAccount", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]

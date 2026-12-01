@@ -13,6 +13,15 @@
 
 ## Getting started
 
+### Rich invoice generation (POC)
+
+The additive `pax.XRechnung.NET.Invoicing` API accepts decimal business inputs,
+explicit per-line VAT and fixed line/document adjustments, and calculates one
+immutable snapshot for UBL, CII and PDF generation. The original simplified API
+remains available. CII and QuestPDF live in separate integration projects.
+See the [stage-2 API and reproducible generation probe](tools/Invoice.GenerationProbe/README.md)
+for supported cases, validation diagnostics, sample inputs and commands.
+
 ### Installation
 
 ```bash
