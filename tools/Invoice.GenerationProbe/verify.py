@@ -49,6 +49,16 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8-sig"), parse_float=Decimal)
 
 
+def invoice_keys(value):
+    # The direct probe uses PascalCase; MCP publishes the same model in camelCase.
+    # Normalize only model property names without modifying retained artifacts.
+    if isinstance(value, dict):
+        return {key[0].upper() + key[1:]: invoice_keys(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [invoice_keys(item) for item in value]
+    return value
+
+
 def element(parent, path):
     node = parent.find(path, NS)
     if node is None:
@@ -101,8 +111,8 @@ def verify_sample(directory: Path, verapdf: str | None) -> dict:
         check(label, actual == expected, None if actual == expected else {"actual": actual, "expected": expected})
 
     try:
-        snapshot = load_json(directory / "snapshot.json")
-        source = load_json(directory / "input.json")
+        snapshot = invoice_keys(load_json(directory / "snapshot.json"))
+        source = invoice_keys(load_json(directory / "input.json"))
         details = snapshot["Details"]
         expected_input = copy.deepcopy(source)
         expected_input["Payment"]["Iban"] = "".join(source["Payment"]["Iban"].split()).upper()
@@ -260,8 +270,12 @@ def verify_sample(directory: Path, verapdf: str | None) -> dict:
         equal("UBL-all-amount-currencies", {node.get("currencyID") for node in ubl.iter() if node.tag.endswith("Amount")}, {details["CurrencyCode"]})
         equal("CII-tax-total-currency", element(cii_totals, "ram:TaxTotalAmount").get("currencyID"), details["CurrencyCode"])
 
-        generation = load_json(directory / "generation-report.json")
-        check("generation-reported-local-UBL-CII-valid", generation["IsValid"] and generation["ubl"]["IsValid"] and generation["cii"]["IsValid"])
+        if (directory / "generation-report.json").exists():
+            generation = load_json(directory / "generation-report.json")
+            check("generation-reported-local-UBL-CII-valid", generation["IsValid"] and generation["ubl"]["IsValid"] and generation["cii"]["IsValid"])
+        else:
+            generation = load_json(directory / "validation-report.json")
+            check("generation-reported-local-UBL-CII-valid", generation["success"] and generation["validation"]["ubl"]["isValid"] and generation["validation"]["cii"]["isValid"])
     except Exception as error:
         check("cross-format-verification-completed", False, f"{type(error).__name__}: {error}")
 

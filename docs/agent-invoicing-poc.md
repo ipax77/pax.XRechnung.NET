@@ -1,7 +1,8 @@
 # POC: agent invoice generation with QuestPDF
 
-Status: stages 1 and 2 implemented and verified locally on Windows x64. Stage 3
-(local MCP host) remains planned. See the [rich generation API and probe](../tools/Invoice.GenerationProbe/README.md),
+Status: stages 1–3 implemented and verified locally on Windows x64, including a
+scripted stdio client workflow. See the [MCP host and probe](../tools/Invoice.McpProbe/README.md),
+its [recorded results](../tools/Invoice.McpProbe/RESULTS.md), the [rich generation API and probe](../tools/Invoice.GenerationProbe/README.md),
 its [recorded results](../tools/Invoice.GenerationProbe/RESULTS.md), and the earlier
 [QuestPDF feasibility results](../tools/Invoice.QuestPdfProbe/RESULTS.md).
 
@@ -19,7 +20,9 @@ generation and PDF rendering live in `src/pax.XRechnung.CII` and
 `src/pax.XRechnung.Pdf`. The reproducible stage-2 runner lives under
 `tools/Invoice.GenerationProbe`. The original stage-1 experiment remains under
 `tools/Invoice.QuestPdfProbe`; its fixture projection is separate from the richer
-public API. The MCP host's name and physical layout remain open.
+public API. The stdio executable lives in `src/pax.XRechnung.Mcp`, its protocol
+tests in `src/pax.XRechnung.Mcp.tests`, and its reproducible client probe in
+`tools/Invoice.McpProbe`.
 
 ## Architecture
 
@@ -113,6 +116,13 @@ calculations and does not require an LLM inside the generation service.
 Demonstrate an agent selecting the invoice tool, supplying complete structured
 data, handling a validation failure, and retrieving the generated files.
 
+Implemented with the official C# MCP SDK 2.4.0. Both an SDK client integration
+test and a separate JSON-RPC probe exercise discovery, corrective retry, inline
+XML validation, and artifact retrieval. This is a scripted client demonstration;
+live LLM tool selection and client UI behavior remain unverified. Independent PDF
+checks run on the retrieved files; the host reports per-call PDF validation as
+unverified because it does not invoke veraPDF itself.
+
 ## Acceptance criteria
 
 - [x] A representative invoice with two VAT rates, fractional quantities/prices,
@@ -130,7 +140,7 @@ data, handling a validation failure, and retrieving the generated files.
   legibly without clipping or missing glyphs.
 - [x] Missing required data, inconsistent adjustments, and unsupported cases
   produce actionable errors rather than apparently successful documents.
-- [ ] MCP and direct service calls produce equivalent invoice content; identical
+- [x] MCP and direct service calls produce equivalent invoice content; identical
   PDF bytes are not required for timestamps or generated identifiers.
 - [x] Existing simplified-API tests continue to pass.
 

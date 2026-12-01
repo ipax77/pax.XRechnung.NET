@@ -22,6 +22,11 @@ remains available. CII and QuestPDF live in separate integration projects.
 See the [stage-2 API and reproducible generation probe](tools/Invoice.GenerationProbe/README.md)
 for supported cases, validation diagnostics, sample inputs and commands.
 
+The [local stdio MCP host](tools/Invoice.McpProbe/README.md) exposes
+`generate_invoice` and `validate_invoice`, returning structured diagnostics and
+retrievable XML, PDF, snapshot, and report resources. MCP dependencies live in a
+separate executable project. See its [verification results](tools/Invoice.McpProbe/RESULTS.md).
+
 ### Installation
 
 ```bash

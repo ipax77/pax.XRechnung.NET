@@ -2,8 +2,9 @@
 
 Status: **implemented and verified for the documented POC scope on Windows x64**.
 Structured inputs now produce a calculated snapshot, locally validated UBL/CII,
-and a readable PDF/A-3b container containing the exact validated CII. Stage 3,
-the stdio MCP host and agent-retrieval demonstration, remains pending.
+and a readable PDF/A-3b container containing the exact validated CII. The later
+[stage-3 results](../Invoice.McpProbe/RESULTS.md) cover the stdio MCP host and
+scripted client retrieval demonstration.
 
 ## Calculation and XML outcomes
 
