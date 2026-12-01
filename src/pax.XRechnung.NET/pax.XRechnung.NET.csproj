@@ -9,12 +9,12 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/ipax77/pax.XRechnung.NET</RepositoryUrl>
     <PackageTags>dotnet;XRechnung;import;export;validate</PackageTags>
-    <AssemblyVersion>0.3.3</AssemblyVersion>
+    <AssemblyVersion>0.3.4</AssemblyVersion>
     <Owners>Philipp Hetzner</Owners>
     <Authors>Philipp Hetzner</Authors>
-    <Version>0.3.3</Version>
-	  <FileVersion>0.3.3.0</FileVersion>
-    <PackageVersion>0.3.3</PackageVersion>
+    <Version>0.3.4</Version>
+	  <FileVersion>0.3.4.0</FileVersion>
+    <PackageVersion>0.3.4</PackageVersion>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>    
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
@@ -107,10 +107,10 @@
 
     <ItemGroup>
       <PackageReference Include="HtmlAgilityPack" Version="1.12.4" />
-      <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
+      <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
       <PackageReference Include="SaxonCS-HE" Version="13.0.0" />
       <PackageReference Include="AngleSharp" Version="1.8.4" />
-      <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.12" />
+      <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.15" />
     </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/3. Factur-X_1.07.3_EN16931/%(Filename)%(Extension)" />

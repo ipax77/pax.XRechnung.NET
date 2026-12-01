@@ -201,6 +201,13 @@ Server start:
 
 # ChangeLog
 
+<details open="open"><summary>v0.3.4</summary>
+
+>- Update System.Security.Cryptography.Xml and its transitive System.Security.Cryptography.Pkcs dependency to 10.0.15 to resolve known security vulnerabilities.
+>- Update Microsoft.Extensions.Http to 10.0.15 and MSTest to 4.5.3. The library continues to target .NET 10.
+
+</details>
+
 <details open="open"><summary>v0.3.3</summary>
 
 >- Add local ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 (Comfort) XML validation using untouched official FeRD schemas, compiled XSLT, and code lists. Includes offline browser verification and pinned artifact hashes.
