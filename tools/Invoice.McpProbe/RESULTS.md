@@ -30,9 +30,10 @@ For all three representative invoices, the Python client verified:
 - All fifteen artifacts appear in resource discovery, and stdin EOF shuts the
   host down with exit code zero.
 
-This demonstrates a scripted agent/client workflow. Live LLM tool selection and
-client UI behavior were not exercised. No model or remote service is part of the
-host implementation.
+This stage-3 proof demonstrates a scripted agent/client workflow. The subsequent
+[live Gemma trial](LMSTUDIO-RESULTS.md) exercises model tool selection through
+LM Studio's local API; client UI behavior remains unverified. No model or remote
+service is part of the host implementation.
 
 ## Artifact proof
 

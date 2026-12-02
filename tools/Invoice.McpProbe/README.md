@@ -140,8 +140,9 @@ size/hash/local file, and checks clean shutdown on stdin EOF. Decimal number sca
 is retained in requests. Results include `probe-report.json`, discovered schemas,
 the failed-input response, generated responses, and retrieved files.
 
-This is a scripted agent/client workflow. No live language model or client UI
-selection has been exercised; the host is ready to connect to such a client.
+This protocol probe is a scripted agent/client workflow. A later
+[live Gemma trial](LMSTUDIO-RESULTS.md) exercised model tool selection through
+LM Studio's local API; client UI behavior remains unverified.
 The separate .NET test project also uses the official MCP SDK client:
 
 ```powershell
@@ -159,3 +160,38 @@ pdftoppm -png -scale-to 1600 artifacts/invoice-mcp/layout-stress/invoice.pdf art
 Render and inspect every sample's pages for layout. Without `--verapdf`, PDF/A
 conformance remains unverified. Original MCP JSON artifacts remain unchanged by
 the inspector, which accepts both camelCase and PascalCase model properties.
+
+## Run a loaded model in LM Studio
+
+With LM Studio's local server running and a tool-capable model loaded, use the
+standard-library Python bridge. It discovers the actual MCP tools, passes their
+schemas to `/v1/chat/completions`, executes the model's calls over MCP stdio,
+and returns the tool results to the model. Start with the structured fixture:
+
+```powershell
+python tools/Invoice.McpProbe/lmstudio_probe.py --model google/gemma-4-e4b --structured --output artifacts/invoice-gemma
+```
+
+Omit `--structured` to try the [natural-language prompt](lmstudio-sample-prompt.txt).
+The probe compares each generated snapshot against `example-invoice.json`,
+including optional text fields, and sends mismatches back to the model for
+correction. It allows up to four model turns. This sample check has known expected
+business inputs; ordinary MCP generation cannot detect that a model omitted an
+optional detail from an earlier conversation. With custom prompts, supply the
+corresponding complete expected invoice via `--expected`.
+
+Only the selected local model endpoint and the two invoice tools are used.
+The bridge retrieves and checks the artifacts and validates XML itself; these
+verification operations are distinct from the model's own tool calls. The model
+responses, actual arguments, tool results, business-field comparisons, and final
+summary are retained in the output directory. External PDF validation and visual
+inspection remain separate checks.
+
+For LM Studio's chat UI, merge an `invoice` entry from the configuration example
+above into your existing `mcpServers` object using **Program > Install > Edit
+mcp.json**, then enable the invoice tools in the chat. Preserve your other MCP
+entries. Paste the contents of `example-invoice.json` with an instruction to call
+`generate_invoice` using it exactly, or try the prose prompt. The API bridge does
+not edit LM Studio configuration or create a chat in its UI.
+See [LM Studio's MCP setup](https://lmstudio.ai/docs/app/mcp) and
+[function-calling API](https://lmstudio.ai/docs/developer/openai-compat/tools).

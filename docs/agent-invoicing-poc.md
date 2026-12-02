@@ -1,7 +1,8 @@
 # POC: agent invoice generation with QuestPDF
 
 Status: stages 1–3 implemented and verified locally on Windows x64, including a
-scripted stdio client workflow. See the [MCP host and probe](../tools/Invoice.McpProbe/README.md),
+scripted stdio client workflow and a [live local Gemma trial](../tools/Invoice.McpProbe/LMSTUDIO-RESULTS.md).
+See the [MCP host and probe](../tools/Invoice.McpProbe/README.md),
 its [recorded results](../tools/Invoice.McpProbe/RESULTS.md), the [rich generation API and probe](../tools/Invoice.GenerationProbe/README.md),
 its [recorded results](../tools/Invoice.GenerationProbe/RESULTS.md), and the earlier
 [QuestPDF feasibility results](../tools/Invoice.QuestPdfProbe/RESULTS.md).
@@ -118,8 +119,9 @@ data, handling a validation failure, and retrieving the generated files.
 
 Implemented with the official C# MCP SDK 2.4.0. Both an SDK client integration
 test and a separate JSON-RPC probe exercise discovery, corrective retry, inline
-XML validation, and artifact retrieval. This is a scripted client demonstration;
-live LLM tool selection and client UI behavior remain unverified. Independent PDF
+XML validation, and artifact retrieval. A subsequent live Gemma trial exercises
+model tool selection through LM Studio's local API, with business-field comparison
+and corrective retry; client UI behavior remains unverified. Independent PDF
 checks run on the retrieved files; the host reports per-call PDF validation as
 unverified because it does not invoke veraPDF itself.
 
