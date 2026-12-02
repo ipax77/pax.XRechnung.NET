@@ -46,6 +46,9 @@ public class XmlAllowanceCharge
     [XmlElement("BaseAmount", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-137")]
     public Amount? AllowanceBaseAmount { get; set; }
-
-
+    /// <summary>
+    /// VAT category for a document-level allowance or charge. Line adjustments inherit line VAT.
+    /// </summary>
+    [XmlElement("TaxCategory", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    public XmlTaxCategory? TaxCategory { get; set; }
 }

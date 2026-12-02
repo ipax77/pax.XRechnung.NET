@@ -1,0 +1,128 @@
+{
+  "number": "POC-2026-001",
+  "issueDate": "2026-12-01",
+  "dueDate": "2026-12-15",
+  "currencyCode": "EUR",
+  "buyerReference": "04011000-12345-34",
+  "note": "Vielen Dank für Ihren Auftrag. Grüße aus München!",
+  "paymentTerms": "Zahlbar ohne Abzug bis zum 15.12.2026.",
+  "seller": {
+    "name": "Musterlösungen GmbH",
+    "street": "Lieferantenstraße 20",
+    "city": "München",
+    "postcode": "80333",
+    "countryCode": "DE",
+    "vatId": "DE123456789",
+    "endpointSchemeId": "EM",
+    "endpointValue": "rechnung@example.com",
+    "contactName": "Erika Muster",
+    "email": "rechnung@example.com",
+    "phone": "+49 89 1234567"
+  },
+  "buyer": {
+    "name": "Kunden AG",
+    "street": "Kundenstraße 15",
+    "city": "Frankfurt am Main",
+    "postcode": "60311",
+    "countryCode": "DE",
+    "vatId": null,
+    "endpointSchemeId": "EM",
+    "endpointValue": "einkauf@example.org",
+    "contactName": null,
+    "email": null,
+    "phone": null
+  },
+  "payment": {
+    "meansCode": "30",
+    "iban": "DE89 3704 0044 0532 0130 00",
+    "accountName": "Musterlösungen GmbH",
+    "bic": "COBADEFFXXX",
+    "reference": "KUNDE-42"
+  },
+  "lines": [
+    {
+      "id": "1",
+      "name": "Beratung",
+      "description": "Konzeption & Prüfung der Schnittstelle für München.",
+      "quantity": 2.5,
+      "unitCode": "HUR",
+      "unitPrice": 19.995,
+      "vat": {
+        "categoryCode": "S",
+        "rate": 19
+      },
+      "adjustments": [
+        {
+          "isCharge": false,
+          "amount": 2.35,
+          "reason": "Projekt-Rabatt",
+          "vat": null
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "name": "Fachliteratur",
+      "description": null,
+      "quantity": 3.125,
+      "unitCode": "H87",
+      "unitPrice": 8.888,
+      "vat": {
+        "categoryCode": "S",
+        "rate": 7
+      },
+      "adjustments": []
+    },
+    {
+      "id": "3",
+      "name": "Umsetzung",
+      "description": null,
+      "quantity": 0.75,
+      "unitCode": "HUR",
+      "unitPrice": 100.125,
+      "vat": {
+        "categoryCode": "S",
+        "rate": 19
+      },
+      "adjustments": []
+    }
+  ],
+  "documentAdjustments": [
+    {
+      "isCharge": false,
+      "amount": 5.1,
+      "reason": "Treuerabatt Beratung",
+      "vat": {
+        "categoryCode": "S",
+        "rate": 19
+      }
+    },
+    {
+      "isCharge": false,
+      "amount": 1.23,
+      "reason": "Treuerabatt Fachliteratur",
+      "vat": {
+        "categoryCode": "S",
+        "rate": 7
+      }
+    },
+    {
+      "isCharge": true,
+      "amount": 2.5,
+      "reason": "Versand Beratung",
+      "vat": {
+        "categoryCode": "S",
+        "rate": 19
+      }
+    },
+    {
+      "isCharge": true,
+      "amount": 0.77,
+      "reason": "Versand Fachliteratur",
+      "vat": {
+        "categoryCode": "S",
+        "rate": 7
+      }
+    }
+  ]
+}

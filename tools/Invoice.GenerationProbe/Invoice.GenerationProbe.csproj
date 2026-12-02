@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/pax.XRechnung.Pdf/pax.XRechnung.Pdf.csproj" />
+    <!-- Share the controlled business inputs with the independently specified tests. -->
+    <Compile Include="../../src/pax.XRechnung.NET.tests/RichInvoiceSamples.cs" Link="RichInvoiceSamples.cs" />
+  </ItemGroup>
+</Project>

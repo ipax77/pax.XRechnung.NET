@@ -1,0 +1,27 @@
+Please generate a sample invoice using the generate_invoice tool. Convert the business details below into the tool's invoice argument. Let the tool calculate all totals; do not supply calculated totals or invent missing data.
+
+Invoice number: POC-2026-001. Issue date: 2026-12-01. Due date: 2026-12-15. Currency: EUR. Buyer reference: 04011000-12345-34.
+Note: Vielen Dank für Ihren Auftrag. Grüße aus München!
+Payment terms: Zahlbar ohne Abzug bis zum 15.12.2026.
+
+Seller: Musterlösungen GmbH, Lieferantenstraße 20, 80333 München, DE. VAT ID: DE123456789. Electronic address scheme: EM; electronic address: rechnung@example.com. Contact: Erika Muster; email: rechnung@example.com; phone: +49 89 1234567.
+
+Buyer: Kunden AG, Kundenstraße 15, 60311 Frankfurt am Main, DE. Electronic address scheme: EM; electronic address: einkauf@example.org. Buyer VAT ID, contact name, contact email, and contact phone are unspecified; leave these optional fields null or omit them.
+
+Payment: credit transfer, means code 30. IBAN: DE89 3704 0044 0532 0130 00. Account name: Musterlösungen GmbH. BIC: COBADEFFXXX. Payment reference: KUNDE-42.
+
+All prices and adjustments below are net amounts in EUR. Unit prices retain their stated decimal precision. Every VAT treatment has category S.
+
+Line 1: ID 1; name Beratung; description "Konzeption & Prüfung der Schnittstelle für München."; quantity 2.5; unit code HUR; net unit price 19.995; VAT 19%. Apply a fixed line discount of 2.35 with reason Projekt-Rabatt. This discount inherits the line's VAT.
+Line 2: ID 2; name Fachliteratur; no description; quantity 3.125; unit code H87; net unit price 8.888; VAT 7%; no line adjustments.
+Line 3: ID 3; name Umsetzung; no description; quantity 0.75; unit code HUR; net unit price 100.125; VAT 19%; no line adjustments.
+
+Apply these four fixed document adjustments, each with its own explicit category S and VAT rate:
+- Discount 5.10; reason Treuerabatt Beratung; VAT 19%.
+- Discount 1.23; reason Treuerabatt Fachliteratur; VAT 7%.
+- Charge 2.50; reason Versand Beratung; VAT 19%.
+- Charge 0.77; reason Versand Fachliteratur; VAT 7%.
+
+Call generate_invoice now. If it reports an input mapping error, correct the argument using only the facts above and retry. If a necessary fact is genuinely missing, ask me instead of inventing it. Do not claim success without a successful tool result.
+
+After success, report the calculated net total, VAT breakdown, VAT total, and payable amount. Give the actual returned local paths for the PDF, UBL XML, CII XML, snapshot, and validation report. Summarize any returned warnings or diagnostics. Distinguish the XML validation results from the PDF validation status; do not claim independent PDF/A validation unless the tool explicitly reports that it was performed.

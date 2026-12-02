@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <ProjectReference Include="../../src/pax.XRechnung.NET/pax.XRechnung.NET.csproj" />
+    <EmbeddedResource Include="../../src/pax.XRechnung.NET.tests/Resources/zugferd/Examples/3. EN16931/EN16931_Einfach/EN16931_Einfach.xml" LogicalName="invoice.xml" />
+    <None Include="factur-x-metadata.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

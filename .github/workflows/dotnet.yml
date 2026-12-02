@@ -1,28 +1,44 @@
-# This workflow will build a .NET project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
-
 name: .NET
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main, agentpoc]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-
-    runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-    - uses: actions/checkout@v5
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: 10.0.x
-    - name: Restore dependencies
-      run: dotnet restore
-    - name: Build
-      run: dotnet build --no-restore
-    - name: Test
-      run: dotnet test --no-build --verbosity normal
+      - uses: actions/checkout@v5
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Release tests and local CLI package verification
+        run: python eng/verify-tool.py --output artifacts/tool-ci
+      - name: Retain package and verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invoice-tool-${{ matrix.os }}
+          path: |
+            artifacts/tool-ci/feed/*.nupkg
+            artifacts/tool-ci/*.log
+            artifacts/tool-ci/verification.json
+            artifacts/tool-ci/installed-probe/
+            artifacts/tool-ci/dnx-cold/
+            artifacts/tool-ci/dnx-warm/
+          if-no-files-found: warn
+          retention-days: 7

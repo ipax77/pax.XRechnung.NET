@@ -108,6 +108,11 @@ public class XmlInvoice
     [XmlElement(Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
     public XmlPaymentTerms? PaymentTerms { get; set; }
     /// <summary>
+    /// Fixed document-level allowances and charges, including their VAT categories.
+    /// </summary>
+    [XmlElement("AllowanceCharge", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    public List<XmlAllowanceCharge> AllowanceCharges { get; set; } = [];
+    /// <summary>
     /// Tax total
     /// </summary>
     [XmlElement(Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
