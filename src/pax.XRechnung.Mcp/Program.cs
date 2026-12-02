@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,19 +10,28 @@ return await RunAsync(args);
 
 static async Task<int> RunAsync(string[] arguments)
 {
+    var version = typeof(ArtifactStore).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+        .InformationalVersion.Split('+')[0];
     const string usage = """
-        pax.XRechnung.Mcp --output-directory <path> [--questpdf-license <license>]
+        pax-invoice-mcp --output-directory <path> [--questpdf-license <license>]
 
         Local invoice MCP server using stdin/stdout. Diagnostics are written to stderr.
         --output-directory  Directory for generated invoice artifacts (required).
         --questpdf-license  Community, Professional, Enterprise, or Evaluation.
                             Defaults to Community; choose the license applicable to your use.
         --help              Show this help on stderr and exit.
+        --version           Show the package version on stderr and exit.
         """;
 
     if (arguments is ["--help"] or ["-h"])
     {
         await Console.Error.WriteLineAsync(usage);
+        return 0;
+    }
+
+    if (arguments is ["--version"])
+    {
+        await Console.Error.WriteLineAsync(version);
         return 0;
     }
 
@@ -84,7 +94,7 @@ static async Task<int> RunAsync(string[] arguments)
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services.AddMcpServer(options =>
         {
-            options.ServerInfo = new Implementation { Name = "pax.XRechnung.Mcp", Version = "0.1.0" };
+            options.ServerInfo = new Implementation { Name = "pax.XRechnung.Mcp", Version = version };
             options.ServerInstructions = "Generate local XRechnung UBL, ZUGFeRD/Factur-X EN16931 CII, and PDF invoices from structured business data, or validate supplied invoice XML. Artifacts remain in the configured local output directory.";
         })
             .WithStdioServerTransport()

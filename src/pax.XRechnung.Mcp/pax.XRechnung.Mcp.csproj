@@ -5,11 +5,36 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <IsPackable>false</IsPackable>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>pax-invoice-mcp</ToolCommandName>
+    <PackageId>pax.XRechnung.Mcp</PackageId>
+    <Version>0.1.0-preview.1</Version>
+    <SelfContained>false</SelfContained>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishAot>false</PublishAot>
+    <Authors>Philipp Hetzner</Authors>
+    <Description>Local stdio MCP server for generating and validating XRechnung and Factur-X invoices.</Description>
+    <RepositoryUrl>https://github.com/ipax77/pax.XRechnung.NET</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <ProjectReference Include="../pax.XRechnung.Pdf/pax.XRechnung.Pdf.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../pax.XRechnung.NET/Resources/Schematrons/XRechnung-2026-08-31/*.txt"
+          Pack="true" PackagePath="notices/XRechnung-2026-08-31/" />
+    <None Include="../pax.XRechnung.NET/Resources/Zugferd/2.3.3/*.txt;../pax.XRechnung.NET/Resources/Zugferd/2.3.3/*.md"
+          Pack="true" PackagePath="notices/Zugferd-2.3.3/" />
+    <None Include="$(ToolNoticesDirectory)/**/*" Condition="'$(ToolNoticesDirectory)' != ''"
+          Pack="true" PackagePath="notices/dependencies/" />
+    <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

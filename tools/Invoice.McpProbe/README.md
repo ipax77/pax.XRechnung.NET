@@ -1,5 +1,46 @@
 # Local invoice MCP host (stage 3)
 
+## Packaged CLI verification
+
+The local preview package is `pax.XRechnung.Mcp` version `0.1.0-preview.1`,
+with installed command `pax-invoice-mcp`. See the [root README](../../README.md#invoice-mcp-cli-tool-local-preview)
+for local installation, `dnx`, runtime prerequisites, and MCP configuration.
+The preview has not been published to NuGet.org.
+
+From the repository root:
+
+```sh
+python eng/verify-tool.py --output artifacts/tool-preview
+```
+
+Use a new output directory for each run. The script runs the Release solution
+tests, gathers dependency license metadata/notices, packs the tool, validates
+package contents, and launches it from a temporary directory outside the source
+checkout. It uses a local-only feed and separate installation and `dnx` caches.
+All three launch probes (installed, cold `dnx`, warm `dnx`) generate the three
+fixtures, retrieve all five artifacts per invoice, compare totals and XML to
+the direct-service reference, validate both XML formats, and require clean EOF
+shutdown. Every stdout line must parse as MCP JSON-RPC. It also checks the
+advertised server version and installed-command help/version/error handling.
+
+To probe an already installed tool against existing direct-service references:
+
+```sh
+python tools/Invoice.McpProbe/probe.py --host /absolute/path/invoice-tools/pax-invoice-mcp --reference artifacts/invoice-direct-reference --output artifacts/installed-probe --expected-version 0.1.0-preview.1
+```
+
+`--host` accepts a DLL (launched with `dotnet`) or a native executable shim.
+For a launcher with prefix arguments, use `--command-json` with a JSON array of
+executable and arguments; it is mutually exclusive with `--host`. The probe
+appends `--output-directory` and `--questpdf-license Community` itself. On
+Windows, use `dotnet dnx` rather than a `.cmd` path for programmatic invocation.
+
+The package keeps trimming and AOT disabled and includes PDF native assets and
+embedded validation resources. Verification is about packaging and protocol
+compatibility; it does not expand the supported invoice profiles or establish
+new PDF/A certification claims.
+
+
 `src/pax.XRechnung.Mcp` is a .NET 10 console host using the official
 `ModelContextProtocol` C# SDK 2.4.0. It exposes two tools over stdio:
 

@@ -27,7 +27,78 @@ The [local stdio MCP host](tools/Invoice.McpProbe/README.md) exposes
 retrievable XML, PDF, snapshot, and report resources. MCP dependencies live in a
 separate executable project. See its [verification results](tools/Invoice.McpProbe/RESULTS.md).
 
-### Installation
+### Invoice MCP CLI tool (local preview)
+
+`pax.XRechnung.Mcp` is also packaged as the framework-dependent .NET tool
+`pax-invoice-mcp`, version **0.1.0-preview.1**. This preview is being tested
+locally and has **not been published to NuGet.org**. It runs the existing stdio
+MCP server; it does not add a separate invoice-generation command-line API.
+
+Install the .NET 10 SDK (or a newer SDK plus the .NET 10 runtime), Python 3,
+and build the local package from this checkout:
+
+```sh
+python eng/verify-tool.py --output artifacts/tool-preview
+```
+
+The output directory must be new. This runs Release tests, packs the executable,
+checks package contents and notices, and exercises an isolated installation plus
+cold/warm `dnx` launches. Evidence and the `.nupkg` are retained in that directory.
+It neither publishes packages nor changes your global tool installation.
+The report records whether the source checkout contained uncommitted changes;
+a public release should be rebuilt from a clean, committed revision.
+
+To try that package with `dnx` (use an absolute output path):
+
+```sh
+dnx pax.XRechnung.Mcp@0.1.0-preview.1 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices --questpdf-license Community
+```
+
+On Windows, use a Windows absolute output path. `dotnet dnx` is an equivalent
+launcher that avoids a `.cmd` wrapper in programmatic clients. SDK versions that
+prompt for package execution may require their `--yes` option before `--` for
+an unattended MCP client. Use that option only for a package you trust.
+`dnx` needs the SDK and caches the package; it does not supply the .NET 10 runtime.
+The generated NuGet configuration uses only the local feed.
+
+For an installed executable, choose a new tool directory:
+
+```sh
+dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.1 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
+./artifacts/invoice-tools/pax-invoice-mcp --help
+./artifacts/invoice-tools/pax-invoice-mcp --version
+```
+
+Use `pax-invoice-mcp.exe` on Windows. The installed tool needs the .NET 10 runtime
+but no SDK or package download to run. Retain the whole installation directory,
+including `.store`. Linux x64 and Windows x64 are the verification targets;
+other platforms are not verified by this packaging change.
+
+Example MCP client configuration after installation:
+
+```json
+{
+  "mcpServers": {
+    "invoice": {
+      "command": "/absolute/path/invoice-tools/pax-invoice-mcp",
+      "args": ["--output-directory", "/absolute/path/invoices", "--questpdf-license", "Community"]
+    }
+  }
+}
+```
+
+Choose the QuestPDF license applicable to your use; the Community default does
+not determine eligibility. Help, version, and diagnostics go to stderr; stdout
+is reserved for MCP JSON-RPC. The server exposes `generate_invoice` and
+`validate_invoice`; see the [MCP guide](tools/Invoice.McpProbe/README.md) for
+inputs, output artifacts, validation limits, and probe details.
+
+The tool package references the repository's existing [GPL-3.0 LICENSE](LICENSE)
+and carries third-party notices. This does not change the existing library
+package license declarations. Publishing, merging `agentpoc` into `main`, and
+switching Metamensch to the package are separate follow-up steps.
+
+### Library installation
 
 ```bash
 dotnet add package pax.XRechnung.NET
@@ -222,13 +293,13 @@ Server start:
 
 </details>
 
-<details open="open"><summary>v0.3.3</summary>
+<details><summary>v0.3.3</summary>
 
 >- Add local ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 (Comfort) XML validation using untouched official FeRD schemas, compiled XSLT, and code lists. Includes offline browser verification and pinned artifact hashes.
 
 </details>
 
-<details open="open"><summary>v0.3.2</summary>
+<details><summary>v0.3.2</summary>
 
 >- Update to dotnet 10
 

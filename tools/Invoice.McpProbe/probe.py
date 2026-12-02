@@ -42,10 +42,10 @@ def encode_json(value):
 
 
 class StdioClient:
-    def __init__(self, host: Path, output: Path):
+    def __init__(self, command: list[str], output: Path):
         self.stderr = (output / "host-stderr.txt").open("w", encoding="utf-8")
         self.process = subprocess.Popen(
-            ["dotnet", str(host.resolve()), "--output-directory", str((output / "host-files").resolve()),
+            [*command, "--output-directory", str((output / "host-files").resolve()),
              "--questpdf-license", "Community"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr,
             text=True, encoding="utf-8", bufsize=1,
@@ -112,19 +112,32 @@ def payload(result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", type=Path, default=Path("src/pax.XRechnung.Mcp/bin/Debug/net10.0/pax.XRechnung.Mcp.dll"))
+    launch = parser.add_mutually_exclusive_group()
+    launch.add_argument("--host", type=Path, default=Path("src/pax.XRechnung.Mcp/bin/Debug/net10.0/pax.XRechnung.Mcp.dll"))
+    launch.add_argument("--command-json", type=json.loads,
+                        help='Executable and prefix arguments as a JSON array; overrides --host')
+    parser.add_argument("--expected-version", help="Require this MCP server package version")
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/invoice-mcp"))
     args = parser.parse_args()
     if args.output.exists() and any(args.output.iterdir()):
         parser.error("Output directory must be absent or empty")
     args.output.mkdir(parents=True, exist_ok=True)
-    client = StdioClient(args.host, args.output)
+    command = args.command_json
+    if command is not None and (not isinstance(command, list) or not command or
+                                any(not isinstance(item, str) or not item for item in command)):
+        parser.error("--command-json must be a nonempty array of nonempty strings")
+    if command is None:
+        host = args.host.resolve()
+        command = ["dotnet", str(host)] if host.suffix.lower() == ".dll" else [str(host)]
+    client = StdioClient(command, args.output)
     report = {"samples": [], "checks": []}
     try:
         initialized = client.send("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                                                    "clientInfo": {"name": "invoice-stdio-probe", "version": "1.0"}})
         report["server"] = initialized["serverInfo"]
+        if args.expected_version:
+            assert report["server"]["version"] == args.expected_version, report["server"]
         report["protocolVersion"] = initialized["protocolVersion"]
         client.send("notifications/initialized", {}, notification=True)
         tools = client.send("tools/list", {})["tools"]
@@ -157,6 +170,9 @@ def main():
             expected_snapshot = camel_keys(json.loads((reference / "snapshot.json").read_text(encoding="utf-8-sig")))
             assert data["totals"] == expected_snapshot["totals"]
             assert data["vatBreakdown"] == expected_snapshot["vatBreakdown"]
+            assert {item["name"] for item in data["artifacts"]} == {
+                "invoice.ubl.xml", "factur-x.xml", "invoice.pdf", "snapshot.json", "validation-report.json"}
+            assert len(data["artifacts"]) == 5
             retrieved = []
             for artifact in data["artifacts"]:
                 assert Path(artifact["name"]).name == artifact["name"]
