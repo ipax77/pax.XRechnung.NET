@@ -2,7 +2,7 @@ name: .NET
 
 on:
   push:
-    branches: [main, agentpoc]
+    branches: [main]
   pull_request:
     branches: [main]
 
