@@ -1,12 +1,14 @@
 # A central InvoiceModel with dedicated UBL and CII XML models
 
-**Status:** Proposed architecture, 12 December 2026. No implementation or release version is implied.
+**Status** — Implemented through milestone 4 and the experimental part of milestone 5 on 12 December 2026. See the [usage guide, fixture results and mapping matrix](docs/semantic-invoices.md). No package has been published.
+
+The final XRechnung 4.0 technical bundle remains an external dependency. Preview metadata and semantic tests cover the proposed business groups. Production 4.0 XML remains disabled.
 
 Use `InvoiceDraft` to create invoices, `InvoiceModel` to preserve and exchange invoice facts, and `InvoiceAnnotationDto` to edit them in a frontend. Both UBL and CII get dedicated XML models. First demonstrate that the new path preserves the behavior of 0.5.0. Then add ZUGFeRD 2.6 and XRechnung 4.0 independently, with explicit support limits for each target.
 
 ## Why change the model?
 
-Today [XmlInvoice](src/pax.XRechnung.NET/XmlModels/XmlInvoice.cs) describes a UBL Invoice and also carries data imported from CII. Extended advances live in an XML-ignored property. The [CII generator](src/pax.XRechnung.CII/CiiInvoiceGenerator.cs) even calls `UblInvoiceGenerator.Map` to produce CII. Both DTO families expose XML types through [InvoiceDetails](src/pax.XRechnung.NET/BaseDtos/InvoiceDetails.cs).
+In the 0.5.0 baseline, [XmlInvoice](src/pax.XRechnung.NET/XmlModels/XmlInvoice.cs) described a UBL Invoice and also carried data imported from CII. Extended advances lived in an XML-ignored property. The [CII generator](src/pax.XRechnung.CII/CiiInvoiceGenerator.cs) called `UblInvoiceGenerator.Map` to produce CII. Both legacy DTO families expose XML types through [InvoiceDetails](src/pax.XRechnung.NET/BaseDtos/InvoiceDetails.cs).
 
 This works until the business data outgrows the UBL shape. For example, the XRechnung 4.0 preview allows several buyer references with schemes. The current XML model and buyer DTO each have one string. A new DTO alone would still lose information when mapped through that string.
 
@@ -30,7 +32,7 @@ flowchart LR
     M --> V
 ```
 
-Names other than `InvoiceModel` are working names. Start within the existing core package. Leave PDF, MCP and application concerns in their current projects.
+The core package contains the semantic types and both bindings. PDF, MCP and application concerns stay in their current projects.
 
 | Component | Responsibility |
 |---|---|
@@ -100,30 +102,30 @@ Keep the existing [InvoiceFormat, InvoiceReader and InvoiceWriter](src/pax.XRech
 
 ### 1. Capture the 0.5.0 contract
 
-- [ ] Turn the [mapping guide](docs/zugferd-mapping.md) into a coverage matrix by business term, cardinality, XML path, DTO field and target. Record supported transformations and specific rejection reasons.
-- [ ] Use the [compatibility results](docs/compatibility-0.5.0.md) and [fixture tests](src/pax.XRechnung.NET.tests/CompatibilityTests.cs) as the baseline. Compare business values independently of the new mappers, including schemes, absent groups and all declared amounts.
-- [ ] Preserve the successful cases by filename, including 19 of 22 Comfort round trips, 28 of 32 UBL conversions to both CII targets and nine BeInX previews. Retain the expected diagnostics for blocked examples, including BT-131 discrepancies.
+- [x] Turn the [mapping guide](docs/zugferd-mapping.md) into a coverage matrix by business term, cardinality, XML path, DTO field and target. Record supported transformations and specific rejection reasons.
+- [x] Use the [compatibility results](docs/compatibility-0.5.0.md) and [fixture tests](src/pax.XRechnung.NET.tests/CompatibilityTests.cs) as the baseline. Compare business values independently of the new mappers, including schemes, absent groups and all declared amounts.
+- [x] Preserve the successful cases by filename, including 19 of 22 Comfort round trips, 28 of 32 UBL conversions to both CII targets and nine BeInX previews. Retain the expected diagnostics for blocked examples, including BT-131 discrepancies.
 
 **Exit condition** — The current behavior is reproducible before the implementation changes. The [previous release plan](docs/v0.5.0-PLAN.md) remains historical context.
 
 ### 2. Introduce the model and prove one complete conversion
 
-- [ ] Define the semantic types and versioned targets for the five existing formats. Separate release identity from the revision of its validation artifacts.
-- [ ] Map one existing UBL invoice and one EN16931 CII invoice through the dedicated XML models in both directions. Include buyer reference, seller, buyer, one line, VAT, payment and totals.
-- [ ] Create an equivalent invoice from an `InvoiceDraft`. Verify that both writers use the same calculated snapshot and that changing a draft line after calculation leaves that snapshot unchanged.
-- [ ] Exercise a negative case with a distinct CII project name that UBL cannot preserve. Verify that a failed UBL export leaves subsequent CII export unchanged.
+- [x] Define the semantic types and versioned targets for the five existing formats. Separate release identity from the revision of its validation artifacts.
+- [x] Map one existing UBL invoice and one EN16931 CII invoice through the dedicated XML models in both directions. Include buyer reference, seller, buyer, one line, VAT, payment and totals.
+- [x] Create an equivalent invoice from an `InvoiceDraft`. Verify that both writers use the same calculated snapshot and that changing a draft line after calculation leaves that snapshot unchanged.
+- [x] Exercise a negative case with a distinct CII project name that UBL cannot preserve. Verify that a failed UBL export leaves subsequent CII export unchanged.
 
 **Exit condition** — Both same-syntax and cross-syntax round trips preserve the selected terms. The new CII path has no dependency on UBL mapping or `XmlInvoice`.
 
 ### 3. Migrate existing formats, authoring and consumers
 
-- [ ] Expand both mappers to the full 0.5.0 coverage matrix. Test XRechnung 3.0.2 UBL and CII, then ZUGFeRD 2.3.3 EN16931, Basic and the supported Extended subset. Run old and new paths side by side before redirecting callers.
-- [ ] Add compatibility adapters for `XmlInvoice`, both built-in DTO families and custom mapping contracts. Test old JSON, optional payment instructions, repeated notes, declared totals and CII-only fields. Keep low-level serializer behavior documented.
-- [ ] Keep `InvoiceCalculator.Calculate(InvoiceInput)` and its [CalculatedInvoice](src/pax.XRechnung.NET/Invoicing/CalculatedInvoice.cs) result available. Share arithmetic with the draft workflow and verify identical totals for overlapping cases. Route both generation paths through `InvoiceModel`. Preserve the generation service's requirement that both outputs validate before either is returned.
-- [ ] Verify that existing DTO dates and saved JSON round-trip without calendar shifts. Cover a leap day, an absent due date and an unfinished draft with no issue date.
-- [ ] Extend the [editing tests](src/pax.XRechnung.NET.tests/InvoiceRoundTripTests.cs) to preserve a paid balance after a reference edit, block stale totals after a price edit and protect fields outside the annotated form.
-- [ ] Test field metadata and diagnostics against the same target rules. Switch a draft without a buyer reference between ZUGFeRD EN16931 and XRechnung 3.0.2. Verify that only the latter requires BT-10 and that neither changes the draft.
-- [ ] Verify the [offline WebAssembly probe](tools/Validator.WasmProbe/README.md), [generation and PDF checks](tools/Invoice.GenerationProbe/README.md), MCP and BeInX against the locally packed library. Preserve existing editor and finalization limits.
+- [x] Expand both mappers to the full 0.5.0 coverage matrix. Test XRechnung 3.0.2 UBL and CII, then ZUGFeRD 2.3.3 EN16931, Basic and the supported Extended subset. Run old and new paths side by side before redirecting callers.
+- [x] Add compatibility adapters for `XmlInvoice`, both built-in DTO families and custom mapping contracts. Test old JSON, optional payment instructions, repeated notes, declared totals and CII-only fields. Keep low-level serializer behavior documented.
+- [x] Keep `InvoiceCalculator.Calculate(InvoiceInput)` and its [CalculatedInvoice](src/pax.XRechnung.NET/Invoicing/CalculatedInvoice.cs) result available. Share arithmetic with the draft workflow and verify identical totals for overlapping cases. Route both generation paths through `InvoiceModel`. Preserve the generation service's requirement that both outputs validate before either is returned.
+- [x] Verify that existing DTO dates and saved JSON round-trip without calendar shifts. Cover a leap day, an absent due date and an unfinished draft with no issue date.
+- [x] Extend the [editing tests](src/pax.XRechnung.NET.tests/InvoiceRoundTripTests.cs) to preserve a paid balance after a reference edit, block stale totals after a price edit and protect fields outside the annotated form.
+- [x] Test field metadata and diagnostics against the same target rules. Switch a draft without a buyer reference between ZUGFeRD EN16931 and XRechnung 3.0.2. Verify that only the latter requires BT-10 and that neither changes the draft.
+- [x] Verify the [offline WebAssembly probe](tools/Validator.WasmProbe/README.md), [generation and PDF checks](tools/Invoice.GenerationProbe/README.md), MCP and BeInX against the locally packed library. Preserve existing editor and finalization limits.
 
 **Exit condition** — The full Release test suite and integration checks pass. Each baseline fixture retains its expected result. The public API and saved DTOs remain usable without migrating callers.
 
@@ -131,9 +133,9 @@ Keep the existing [InvoiceFormat, InvoiceReader and InvoiceWriter](src/pax.XRech
 
 The [FeRD 2.6 release](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english) uses CII D25A-1 and updates validation resources by profile. It adopts parts of EN 16931-1:2026. Treat each profile as a separate target.
 
-- [ ] Compare the official 2.6 package with the pinned 2.3.3 resources. Record provenance, licensing, hashes, binding changes and fixture expectations. Keep both rule sets available offline.
-- [ ] Prioritize validation and import, then generation. Start with EN16931, followed by Basic and Extended. Record unsupported groups explicitly and keep summary-only profiles outside the initial authoring scope.
-- [ ] Test Extended negative unit prices and VAT-inclusive prices independently. Distinguish VAT-inclusive pricing from the existing gross price before discount. Verify that older targets retain their existing restrictions.
+- [x] Compare the official 2.6 package with the pinned 2.3.3 resources. Record provenance, licensing, hashes, binding changes and fixture expectations. Keep both rule sets available offline.
+- [x] Prioritize validation and import, then generation. Start with EN16931, followed by Basic and Extended. Record unsupported groups explicitly and keep summary-only profiles outside the initial authoring scope.
+- [x] Test Extended negative unit prices and VAT-inclusive prices independently. Distinguish VAT-inclusive pricing from the existing gross price before discount. Verify that older targets retain their existing restrictions.
 
 **Exit condition** — Publish coverage per profile and operation. Test shared identifiers, explicit release selection and conversion back to older targets, including precise refusals where necessary.
 
@@ -150,6 +152,7 @@ Use the [KoSIT preview](https://xeinkauf.de/app/uploads/2026/09/XRechnung-4.0.0-
 | Third-party charges (BG-34) | Preserve the group and verify its effect on totals against the final rules. |
 | XML attachments | Check target-specific MIME rules and preserve attachment bytes without interpreting the content. |
 
+- [x] Test preview field metadata, header and line placement, midnight, XML attachments, early payment discounts and the third-party balance calculation. Retain multiple buyer references when switching targets. Reject preview export and lossy projection to older targets.
 - [ ] Reconcile the preview with the final specification, UBL and CII bindings, code lists, validation artifacts and official examples. Document any changes to the proposed model.
 - [ ] Verify 3.0.2 and 4.0 side by side for each supported syntax. Test valid upgrades, blocked downgrades and rejection of mismatched identifiers or validation bundles. Switch a form with two buyer references to 3.0.2 and back. Verify that both references and schemes survive.
 

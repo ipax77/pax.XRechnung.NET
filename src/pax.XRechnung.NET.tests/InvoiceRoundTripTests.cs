@@ -59,6 +59,11 @@ public sealed class InvoiceRoundTripTests
     public async Task StandardInvoicePreservesValuesAndValidates(string name)
     {
         var original = Fixture(name);
+        var semantic = InvoiceReader.ReadModel(original.ToString());
+        Assert.IsNotNull(semantic.Model, string.Join("\n", semantic.Diagnostics));
+        var output = InvoiceWriter.Export(semantic.Model, InvoiceTargets.XRechnung.V302.Ubl);
+        Assert.IsNotNull(output.Xml, string.Join("\n", output.Diagnostics));
+        Compare(original.Root!, XDocument.Parse(output.Xml).Root!, "semantic");
         var invoice = Read(original);
         var mapper = new InvoiceMapper();
         var annotated = new InvoiceAnnotationMapper();

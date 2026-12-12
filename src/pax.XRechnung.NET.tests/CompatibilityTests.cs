@@ -1,3 +1,4 @@
+using pax.XRechnung.NET.Invoicing;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Xml.Linq;
@@ -39,6 +40,8 @@ public sealed class CompatibilityTests
     {
         var xml = Original(name, hash);
         var read = ZugferdXmlReader.Read(xml);
+        var semantic = InvoiceReader.ReadModel(xml, InvoiceTargets.Zugferd.V233.En16931);
+        Assert.AreEqual(read.IsSuccess, semantic.IsSuccess);
         Valid(read.Validation, "original");
         string[] blocked = name switch
         {
@@ -56,6 +59,7 @@ public sealed class CompatibilityTests
         }
         Assert.IsTrue(read.IsSuccess, "mapping " + string.Join(", ", read.Diagnostics));
         var output = ZugferdXmlWriter.Serialize(read.Invoice!);
+        Assert.AreEqual(output, InvoiceWriter.Export(semantic.Model!, InvoiceTargets.Zugferd.V233.En16931).Xml);
         Valid(ZugferdXmlValidator.Validate(output), "output");
         var again = ZugferdXmlReader.Read(output);
         Assert.IsTrue(again.IsSuccess, "re-import " + string.Join(", ", again.Diagnostics));
@@ -197,6 +201,7 @@ public sealed class CompatibilityTests
         Valid(original.Validation, "original");
         Assert.IsTrue(original.IsSuccess, string.Join(", ", original.Diagnostics));
         var model = original.Invoice!;
+        var snapshot = InvoiceReader.ReadModel(xml).Model!;
         if (resource.Contains(".01.21a-", StringComparison.Ordinal))
         {
             var issue = ZugferdXmlWriter.CheckConversion(model).Single();
@@ -213,6 +218,9 @@ public sealed class CompatibilityTests
         };
         if (blocked.Length > 0)
         {
+            var semanticIssues = InvoiceReader.ReadModel(xml).Diagnostics.Where(d => d.Term == "BT-131").ToArray();
+            Assert.IsTrue(semanticIssues.All(d => d.Stage == InvoiceStage.Semantic && d.Severity == "warning"));
+            CollectionAssert.AreEqual(blocked, semanticIssues.Select(d => d.Path).ToArray());
             var diagnostics = ZugferdXmlWriter.CheckConversion(model);
             CollectionAssert.AreEqual(blocked, diagnostics.Select(d => d.Path).ToArray());
             Assert.IsTrue(diagnostics.All(d => d.Message.Contains("BT-131", StringComparison.Ordinal)));
@@ -222,6 +230,15 @@ public sealed class CompatibilityTests
         foreach (var target in new[] { InvoiceFormat.ZugferdEn16931, InvoiceFormat.XRechnungCii })
         {
             var cii = InvoiceWriter.Serialize(model, target);
+            var selected = target == InvoiceFormat.XRechnungCii
+                ? InvoiceTargets.XRechnung.V302.Cii : InvoiceTargets.Zugferd.V233.En16931;
+            var semantic = InvoiceWriter.Export(snapshot, selected);
+            Assert.AreEqual(cii, semantic.Xml, resource);
+            var back = InvoiceReader.ReadModel(cii, selected);
+            Assert.IsNotNull(back.Model);
+            var ubl = InvoiceWriter.Export(back.Model, InvoiceTargets.XRechnung.V302.Ubl);
+            Assert.IsNotNull(ubl.Xml, resource);
+            CompareTerms(xml, ubl.Xml);
             var mapped = InvoiceReader.Read(cii);
             Assert.AreEqual(target, mapped.Format);
             Assert.IsTrue(mapped.IsSuccess, string.Join(", ", mapped.Diagnostics));

@@ -1,5 +1,13 @@
 # Browser acceptance probe
 
+## Semantic invoice run on 2026-12-12
+
+The Release-trimmed probe passed all 27 cases twice in Chromium with
+networking disabled and zero requests during validation. The two added cases
+read, export and re-read XRechnung 3.0.2 UBL and ZUGFeRD 2.6 EN16931 CII,
+then compare the resulting snapshots. The first run took 17,388 ms and
+the second took 1,767 ms on the test machine.
+
 ## Combined 0.5.0 run on 2026-12-12
 
 The Release-trimmed probe passed all 25 cases in a fresh Chromium context,

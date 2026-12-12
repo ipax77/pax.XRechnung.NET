@@ -29,7 +29,7 @@ public sealed record InvoiceReadResult(InvoiceFormat? Format, XmlInvoice? Invoic
 }
 
 /// <summary>Detects and validates the original XML before mapping it.</summary>
-public static class InvoiceReader
+public static partial class InvoiceReader
 {
     /// <summary>Reads an invoice without falling back to another profile.</summary>
     public static InvoiceReadResult Read(string xml)
@@ -71,38 +71,50 @@ public static class InvoiceReader
                 return new(format, result.Invoice, validation, result.Diagnostics);
             }
 
-            // XmlSerializer silently rounds decimal values with more precision than System.Decimal.
-            // Check the source lexical form before accepting any monetary or quantity declaration.
-            var diagnostics = new List<ZugferdDiagnostic>();
-            foreach (XmlElement field in document.GetElementsByTagName("*", XmlInvoiceWriter.CommonBasicComponents))
-            {
-                if (!field.LocalName.EndsWith("Amount", StringComparison.Ordinal) &&
-                    !field.LocalName.EndsWith("Quantity", StringComparison.Ordinal) &&
-                    field.LocalName is not ("Percent" or "MultiplierFactorNumeric")) continue;
-                try { CiiReader.ParseDecimal(field.InnerText, field.LocalName); }
-                catch (Exception ex) when (ex is FormatException or OverflowException)
-                {
-                    diagnostics.Add(new(field.LocalName, ex.Message));
-                }
-            }
-            using var source = new XmlNodeReader(document);
-            var events = new XmlDeserializationEvents
-            {
-                OnUnknownElement = (_, e) => diagnostics.Add(new(e.Element.LocalName, "Unmapped UBL element or additional occurrence."))
-            };
-            try
-            {
-                var invoice = (XmlInvoice?)new XmlSerializer(typeof(XmlInvoice)).Deserialize(source, events);
-                return new(format, diagnostics.Count == 0 ? invoice : null, validation, diagnostics);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return new(format, null, validation, [new("Invoice", ex.GetBaseException().Message)]);
-            }
+            var mapped = ReadUbl<XmlInvoice>(document);
+            return new(format, mapped.Invoice, validation, mapped.Diagnostics);
         }
         catch (Exception ex) when (ex is XmlException or ArgumentException)
         {
             return new(null, null, new() { Error = ex.Message }, []);
+        }
+    }
+
+    internal static (T? Invoice, IReadOnlyList<ZugferdDiagnostic> Diagnostics) ReadUbl<T>(XmlDocument document)
+        where T : UblInvoiceXml
+    {
+        // XmlSerializer silently rounds decimal values with more precision than System.Decimal.
+        // Check the source lexical form before accepting any monetary or quantity declaration.
+        var diagnostics = new List<ZugferdDiagnostic>();
+        foreach (XmlElement field in document.GetElementsByTagName("*", XmlInvoiceWriter.CommonBasicComponents))
+        {
+            if (!field.LocalName.EndsWith("Amount", StringComparison.Ordinal) &&
+                !field.LocalName.EndsWith("Quantity", StringComparison.Ordinal) &&
+                field.LocalName is not ("Percent" or "MultiplierFactorNumeric")) continue;
+            try { CiiReader.ParseDecimal(field.InnerText, field.LocalName); }
+            catch (Exception ex) when (ex is FormatException or OverflowException)
+            {
+                diagnostics.Add(new(field.LocalName, ex.Message));
+            }
+        }
+        using var source = new XmlNodeReader(document);
+        var events = new XmlDeserializationEvents
+        {
+            OnUnknownAttribute = (_, e) =>
+            {
+                if (typeof(T) == typeof(UblInvoiceXml) && e.Attr.NamespaceURI != System.Xml.Schema.XmlSchema.InstanceNamespace)
+                    diagnostics.Add(new(e.Attr.Name, "Unmapped UBL attribute."));
+            },
+            OnUnknownElement = (_, e) => diagnostics.Add(new(e.Element.LocalName, "Unmapped UBL element or additional occurrence."))
+        };
+        try
+        {
+            var invoice = (T?)new XmlSerializer(typeof(T)).Deserialize(source, events);
+            return (diagnostics.Count == 0 ? invoice : null, diagnostics);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (null, [new("Invoice", ex.GetBaseException().Message)]);
         }
     }
 
@@ -119,7 +131,7 @@ public static class InvoiceReader
 }
 
 /// <summary>Serializes and validates the exact output before releasing it.</summary>
-public static class InvoiceWriter
+public static partial class InvoiceWriter
 {
     /// <summary>Throws NotSupportedException if the conversion is lossy or the target rejects the XML.</summary>
     public static string Serialize(XmlInvoice invoice, InvoiceFormat format)

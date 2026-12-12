@@ -1,6 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
-using pax.XRechnung.NET.XmlModels;
+using pax.XRechnung.NET.Semantics;
 using static pax.XRechnung.NET.CiiNames;
 
 namespace pax.XRechnung.NET;
@@ -17,26 +17,33 @@ public static class ZugferdXmlReader
 
     internal static ZugferdReadResult MapValidated(XmlDocument? document, InvoiceValidationResult validation)
     {
-        if (document is null) return new(null, validation, []);
+        var result = ReadModel(document, validation);
+        return new(result.Model is null ? null : UblMapper.ToLegacy(result.Model), validation, result.Diagnostics);
+    }
+
+    internal static (InvoiceModel? Model, IReadOnlyList<ZugferdDiagnostic> Diagnostics) ReadModel(
+        XmlDocument? document, InvoiceValidationResult validation, bool v26 = false)
+    {
+        if (document is null || !validation.IsValid) return (null, []);
         try
         {
             using var reader = new XmlNodeReader(document);
-            var root = XElement.Load(reader);
-            var mapper = new CiiReader();
-            var invoice = mapper.Map(root);
-            var extended = CiiNames.Profile(document.DocumentElement) == Extended;
-            var diagnostics = mapper.Unmapped(root).Concat(ZugferdXmlWriter.CheckConversion(invoice, extended)).ToArray();
-            return new(diagnostics.Length == 0 ? invoice : null, validation, diagnostics);
+            var xml = new CiiInvoiceXml(XElement.Load(reader));
+            var mapper = new CiiReader(v26);
+            var invoice = mapper.Map(xml);
+            var diagnostics = mapper.Unmapped(xml.Root)
+                .Concat(ZugferdXmlWriter.CheckConversion(invoice, CiiNames.Profile(document.DocumentElement) == Extended, !v26)).ToArray();
+            return (diagnostics.Length == 0 ? invoice : null, diagnostics);
         }
         catch (Exception ex) when (ex is FormatException or OverflowException or InvalidOperationException or NotSupportedException)
         {
-            return new(null, validation, [new("CrossIndustryInvoice", ex.Message)]);
+            return (null, [new("CrossIndustryInvoice", ex.Message)]);
         }
     }
 }
 
 // Mark each value consumed. A new or repeating business term must never disappear into a partial result.
-internal sealed partial class CiiReader
+internal sealed partial class CiiReader(bool v26)
 {
     private readonly List<ZugferdDiagnostic> conflicts = [];
     private readonly HashSet<XElement> consumed = [];
@@ -64,43 +71,46 @@ internal sealed partial class CiiReader
         }
     }
 
-    internal XmlInvoice Map(XElement root)
+    internal InvoiceModel Map(CiiInvoiceXml xml)
     {
-        var context = Required(root, Rsm + "ExchangedDocumentContext");
-        var header = Required(root, Rsm + "ExchangedDocument");
-        var transaction = Required(root, Rsm + "SupplyChainTradeTransaction");
-        var agreement = Required(transaction, Ram + "ApplicableHeaderTradeAgreement");
-        var settlement = Required(transaction, Ram + "ApplicableHeaderTradeSettlement");
+        var context = xml.Context;
+        var header = xml.Header;
+        var transaction = xml.Transaction;
+        var agreement = xml.Agreement;
+        var settlement = xml.Settlement;
         var terms = settlement.Element(Ram + "SpecifiedTradePaymentTerms");
         var totals = Required(settlement, Ram + "SpecifiedTradeSettlementHeaderMonetarySummation");
         currency = Text(settlement, "InvoiceCurrencyCode");
-        // The validator has already checked the guideline. XmlInvoice.CustomizationId belongs to UBL.
         _ = Text(context.Element(Ram + "GuidelineSpecifiedDocumentContextParameter"), "ID");
         var purchase = IdentifierOf(agreement.Element(Ram + "BuyerOrderReferencedDocument"), "IssuerAssignedID");
         var sales = Optional(agreement.Element(Ram + "SellerOrderReferencedDocument"), "IssuerAssignedID");
         var project = agreement.Element(Ram + "SpecifiedProcuringProject");
         var projectId = IdentifierOf(project, "ID");
         var projectName = Optional(project, "Name");
-        var delivery = Required(transaction, Ram + "ApplicableHeaderTradeDelivery");
+        var delivery = xml.Delivery;
         var documents = agreement.Elements(Ram + "AdditionalReferencedDocument").ToList();
         var tender = documents.FirstOrDefault(e => (string?)e.Element(Ram + "TypeCode") == "50");
         if (tender != null) _ = Text(tender, "TypeCode");
         var seller = Party(Required(agreement, Ram + "SellerTradeParty"));
         var payee = settlement.Element(Ram + "PayeeTradeParty") is { } party ? Payee(party) : null;
         if (Optional(settlement, "CreditorReferenceID") is { } creditor)
-            (payee?.Identifiers ?? seller.Identifiers).Add(new() { Id = new() { Content = creditor, SchemeIdentifier = "SEPA" } });
+        {
+            var id = new PartyIdentifier { Id = new() { Content = creditor, SchemeIdentifier = "SEPA" } };
+            if (payee is null) seller = seller with { Identifiers = [.. seller.Identifiers, id] };
+            else payee = payee with { Identifiers = [.. payee.Identifiers, id] };
+        }
         var mandate = IdentifierOf(terms, "DirectDebitMandateID");
         var reference = Optional(settlement, "PaymentReference");
         var payments = settlement.Elements(Ram + "SpecifiedTradeSettlementPaymentMeans")
             .Select(p => Payment(p, reference, mandate)).ToList();
-        if (payments.Count == 0 && reference != null)
+        if (!v26 && payments.Count == 0 && reference != null)
             conflicts.Add(new("BT-83", "PaymentReference without payment instructions cannot be mapped."));
 
         if (mandate != null && payments.Count(p => p.PaymentMandate != null) != 1)
             conflicts.Add(new("BT-89", "BT-89 requires one direct debit instruction."));
 
         var taxes = settlement.Elements(Ram + "ApplicableTradeTax").ToList();
-        var dates = taxes.Select(t => Date(t, "TaxPointDate")?.Value).OfType<DateOnly>().Distinct().ToList();
+        var dates = taxes.Select(t => Date(t, "TaxPointDate")).OfType<DateOnly>().Distinct().ToList();
         var codes = taxes.Select(t => Optional(t, "DueDateTypeCode")).OfType<string>().Distinct().ToList();
         if (dates.Count > 1 || codes.Count > 1)
             conflicts.Add(new(dates.Count > 1 ? "BT-7" : "BT-8",
@@ -109,72 +119,73 @@ internal sealed partial class CiiReader
         if (codes.Count > 0)
         {
             period ??= new();
-            period.DescriptionCode = codes[0] switch
+            period = period with { DescriptionCode = codes[0] switch
             {
                 "5" => "3", "29" => "35", "72" => "432",
                 _ => throw new NotSupportedException("Unknown BT-8 date code.")
-            };
+            } };
         }
 
         return new()
         {
-            ProfileId = Optional(context.Element(Ram + "BusinessProcessSpecifiedDocumentContextParameter"), "ID") ?? "",
+            BusinessProcessId = Optional(context.Element(Ram + "BusinessProcessSpecifiedDocumentContextParameter"), "ID") ?? "",
             Id = IdentifierOf(header, "ID") ?? throw new FormatException("Missing invoice ID."),
             InvoiceTypeCode = Text(header, "TypeCode"),
             IssueDate = Date(header, "IssueDateTime") ?? throw new FormatException("Missing issue date."),
-            Notes = header.Elements(Ram + "IncludedNote").Select(Note).ToList(),
-            DocumentCurrencyCode = currency,
-            BuyerReference = Optional(agreement, "BuyerReference") ?? "",
+            Notes = header.Elements(Ram + "IncludedNote").Select(Note).ToInvoiceValues(),
+            CurrencyCode = currency,
+            BuyerReferences = Optional(agreement, "BuyerReference") is { } buyerRef ? [new(buyerRef)] : [],
             BuyerAccountingReference = Optional(settlement.Element(Ram + "ReceivableSpecifiedTradeAccountingAccount"), "ID"),
-            SellerParty = new() { Party = seller },
-            BuyerParty = new() { Party = Party(Required(agreement, Ram + "BuyerTradeParty")) },
+            Seller = seller,
+            Buyer = Party(Required(agreement, Ram + "BuyerTradeParty")),
             PayeeParty = payee,
             TaxRepresentativeParty = agreement.Element(Ram + "SellerTaxRepresentativeTradeParty") is { } rep ? Representative(rep) : null,
             Delivery = Delivery(delivery),
             DespatchDocumentReference = Reference(delivery.Element(Ram + "DespatchAdviceReferencedDocument")),
             ReceiptDocumentReference = Reference(delivery.Element(Ram + "ReceivingAdviceReferencedDocument")),
             OriginatorDocumentReference = Reference(tender),
-            AdvancePayments = settlement.Elements(Ram + "SpecifiedAdvancePayment").Select(a => new XmlAdvancePayment
+            AdvancePayments = settlement.Elements(Ram + "SpecifiedAdvancePayment").Select(a => new AdvancePayment
             {
                 PaidAmount = Money(a, "PaidAmount"),
                 ReceivedDate = Date(a, "FormattedReceivedDateTime"),
-                Taxes = a.Elements(Ram + "IncludedTradeTax").Select(t => new XmlAdvanceTax
+                Taxes = a.Elements(Ram + "IncludedTradeTax").Select(t => new AdvanceTax
                 {
                     Amount = Money(t, "CalculatedAmount"), Category = Tax(t)
-                }).ToList(),
+                }).ToInvoiceValues(),
                 Invoice = a.Element(Ram + "InvoiceSpecifiedReferencedDocument") is { } d ? InvoiceReference(d) : null
-            }).ToList(),
-            BillingReferences = settlement.Elements(Ram + "InvoiceReferencedDocument").Select(d => new XmlBillingReference
+            }).ToInvoiceValues(),
+            BillingReferences = settlement.Elements(Ram + "InvoiceReferencedDocument").Select(d => new BillingReference
             {
                 InvoiceDocumentReference = InvoiceReference(d)
-            }).ToList(),
+            }).ToInvoiceValues(),
             OrderReference = purchase == null && sales == null ? null : new() { Id = purchase ?? new(), SalesOrderId = sales },
             ProjectReference = string.IsNullOrWhiteSpace(projectId?.Content) && string.IsNullOrWhiteSpace(projectName)
                 ? null : new() { Id = projectId ?? new(), ProjectName = projectName },
             ContractDocumentReference = IdentifierOf(agreement.Element(Ram + "ContractReferencedDocument"), "IssuerAssignedID")
                 is { } contract ? new() { Id = contract } : null,
-            AdditionalDocumentReferences = documents.Where(d => d != tender).Select(Document).ToList(),
+            Documents = documents.Where(d => d != tender).Select(Document).ToInvoiceValues(),
             InvoicePeriod = period,
-            TaxPointDate = dates.Count == 0 ? null : new() { Value = dates[0] },
+            TaxPointDate = dates.Count == 0 ? null : dates[0],
             TaxCurrencyCode = Optional(settlement, "TaxCurrencyCode"),
-            PaymentInstructions = payments,
+            StandalonePaymentReference = payments.Count == 0 ? reference : null,
+            Payments = payments.ToInvoiceValues(),
             PaymentTerms = Optional(terms, "Description") is { } note ? new() { Note = note } : null,
             DueDate = Date(terms, "DueDateDateTime"),
-            InvoiceLines = transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").Select(Line).ToList(),
-            AllowanceCharges = settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Select(Adjustment).ToList(),
+            Lines = transaction.Elements(Ram + "IncludedSupplyChainTradeLineItem").Select(Line).ToInvoiceValues(),
+            Adjustments = settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Select(Adjustment).ToInvoiceValues(),
             TaxTotals = totals.Elements(Ram + "TaxTotalAmount").Select(amount =>
             {
                 var code = Attribute(amount, "currencyID") ?? currency;
-                return new XmlVatBreakdown
+                return new VatBreakdown
                 {
-                    TaxAmount = new() { CurrencyID = code, Value = DecimalValue(amount) },
-                    TaxSubTotal = code != currency ? [] : taxes.Select(t => new XmlTaxSubTotal
+                    TaxAmount = new() { CurrencyCode = code, Value = DecimalValue(amount) },
+                    Subtotals = code != currency ? [] : taxes.Select(t => new VatSubtotal
                     {
                         TaxableAmount = Money(t, "BasisAmount"), TaxAmount = Money(t, "CalculatedAmount"), TaxCategory = Tax(t)
-                    }).ToList()
+                    }).ToInvoiceValues()
                 };
-            }).ToList(),
-            LegalMonetaryTotal = new()
+            }).ToInvoiceValues(),
+            Totals = new()
             {
                 LineExtensionAmount = Money(totals, "LineTotalAmount"),
                 ChargeTotalAmount = OptionalMoney(totals, "ChargeTotalAmount"),
@@ -188,7 +199,7 @@ internal sealed partial class CiiReader
         };
     }
 
-    private XmlParty Party(XElement party)
+    private Party Party(XElement party)
     {
         var org = party.Element(Ram + "SpecifiedLegalOrganization");
         var endpoint = party.Element(Ram + "URIUniversalCommunication")?.Element(Ram + "URIID");
@@ -196,7 +207,7 @@ internal sealed partial class CiiReader
         {
             Identifiers = Identifiers(party),
             PartyName = new() { Name = Optional(org, "TradingBusinessName") ?? "" },
-            PartyLegalEntity = new()
+            LegalEntity = new()
             {
                 RegistrationName = Text(party, "Name"), CompanyIdentifier = IdentifierOf(org, "ID"),
                 CompanyLegalForm = Optional(party, "Description")
@@ -209,15 +220,15 @@ internal sealed partial class CiiReader
             } : null,
             EndpointId = endpoint == null ? new() : new() { Content = Value(endpoint), SchemeId = Attribute(endpoint, "schemeID") },
             PostalAddress = Address(Required(party, Ram + "PostalTradeAddress")),
-            PartyTaxSchemes = party.Elements(Ram + "SpecifiedTaxRegistration").Select(Registration).ToList()
+            TaxRegistrations = party.Elements(Ram + "SpecifiedTaxRegistration").Select(Registration).ToInvoiceValues()
         };
     }
 
-    private List<XmlPartyIdentificationType> Identifiers(XElement party) =>
+    private InvoiceValues<PartyIdentifier> Identifiers(XElement party) =>
         party.Elements().Where(e => e.Name == Ram + "ID" || e.Name == Ram + "GlobalID")
-            .Select(e => new XmlPartyIdentificationType { Id = Identifier(e) }).ToList();
+            .Select(e => new PartyIdentifier { Id = Identifier(e) }).ToInvoiceValues();
 
-    private XmlPartyTaxScheme Registration(XElement registration)
+    private TaxRegistration Registration(XElement registration)
     {
         var id = Required(registration, Ram + "ID");
         var scheme = Attribute(id, "schemeID") switch
@@ -226,32 +237,32 @@ internal sealed partial class CiiReader
             "FC" => "FC",
             _ => throw new NotSupportedException("Unsupported tax registration scheme.")
         };
-        return new() { CompanyId = Value(id), TaxScheme = new() { Id = new() { Content = scheme } } };
+        return new() { CompanyIdentifier = new() { Content = Value(id) }, TaxScheme = new() { Id = new() { Content = scheme } } };
     }
 
-    private XmlTaxRepresentativeParty Representative(XElement party) => new()
+    private TaxRepresentativeParty Representative(XElement party) => new()
     {
         PartyName = new() { Name = Text(party, "Name") },
         PostalAddress = Address(Required(party, Ram + "PostalTradeAddress")),
         PartyTaxScheme = Registration(Required(party, Ram + "SpecifiedTaxRegistration"))
     };
 
-    private XmlPayeeParty Payee(XElement party) => new()
+    private PayeeParty Payee(XElement party) => new()
     {
         Identifiers = Identifiers(party), PartyName = new() { Name = Text(party, "Name") },
-        PartyLegalEntity = IdentifierOf(party.Element(Ram + "SpecifiedLegalOrganization"), "ID") is { } id
+        LegalEntity = IdentifierOf(party.Element(Ram + "SpecifiedLegalOrganization"), "ID") is { } id
             ? new() { CompanyIdentifier = id } : null
     };
 
-    private XmlPostalAddress Address(XElement address) => new()
+    private Address Address(XElement address) => new()
     {
         PostCode = Optional(address, "PostcodeCode"), StreetName = Optional(address, "LineOne"),
-        AdditionalStreetName = Optional(address, "LineTwo"), BlockName = Optional(address, "LineThree"),
+        AdditionalStreetName = Optional(address, "LineTwo"), ThirdLine = Optional(address, "LineThree"),
         City = Optional(address, "CityName"), CountrySubentity = Optional(address, "CountrySubDivisionName"),
         Country = new() { IdentificationCode = Text(address, "CountryID") }
     };
 
-    private XmlDelivery? Delivery(XElement delivery)
+    private Delivery? Delivery(XElement delivery)
     {
         var ship = delivery.Element(Ram + "ShipToTradeParty");
         var date = Date(delivery.Element(Ram + "ActualDeliverySupplyChainEvent"), "OccurrenceDateTime");
@@ -267,22 +278,22 @@ internal sealed partial class CiiReader
         };
     }
 
-    private XmlInvoiceDocumentReference InvoiceReference(XElement document) => new()
+    private InvoiceDocumentReference InvoiceReference(XElement document) => new()
     {
         Id = IdentifierOf(document, "IssuerAssignedID") ?? throw new FormatException("Missing invoice reference ID."),
         IssueDate = Date(document, "FormattedIssueDateTime")
     };
 
-    private XmlReference? Reference(XElement? document) =>
+    private DocumentId? Reference(XElement? document) =>
         IdentifierOf(document, "IssuerAssignedID") is { } id ? new() { Id = id } : null;
 
-    private XmlAdditionalDocumentReference Document(XElement document)
+    private DocumentReference Document(XElement document)
     {
         if (Text(document, "TypeCode") == "130")
         {
             var id = IdentifierOf(document, "IssuerAssignedID") ?? throw new FormatException("Missing object identifier.");
             if (id.SchemeIdentifier != null) throw new NotSupportedException("Use ReferenceTypeCode for object schemes.");
-            id.SchemeIdentifier = Optional(document, "ReferenceTypeCode");
+            id = id with { SchemeIdentifier = Optional(document, "ReferenceTypeCode") };
             return new() { Id = id, DocumentTypeCode = "130" };
         }
         var uri = Optional(document, "URIID");
@@ -295,8 +306,8 @@ internal sealed partial class CiiReader
             DocumentDescription = Optional(document, "Name"),
             Attachment = uri == null && binary == null ? null : new()
             {
-                ExternalReference = uri == null ? null : new() { Uri = uri },
-                EmbeddedDocumentBinaryObject = binary == null ? null : new()
+                ExternalReference = uri == null ? null : new() { Location = uri },
+                EmbeddedFile = binary == null ? null : new()
                 {
                     Content = Value(binary), FileName = Attribute(binary, "filename") ?? "",
                     MimeCode = Attribute(binary, "mimeCode") ?? ""
@@ -305,7 +316,7 @@ internal sealed partial class CiiReader
         };
     }
 
-    private XmlPaymentMeans Payment(XElement payment, string? reference, Identifier? mandate)
+    private PaymentInstruction Payment(XElement payment, string? reference, Identifier? mandate)
     {
         var account = payment.Element(Ram + "PayeePartyCreditorFinancialAccount");
         var debtor = payment.Element(Ram + "PayerPartyDebtorFinancialAccount");
@@ -314,7 +325,7 @@ internal sealed partial class CiiReader
         var bank = payment.Element(Ram + "PayeeSpecifiedCreditorFinancialInstitution");
         return new()
         {
-            PaymentMeansTypeCode = code, PaymentMeansText = Optional(payment, "Information"),
+            MeansCode = code, MeansText = Optional(payment, "Information"),
             PaymentId = reference,
             PaymentCardInformation = card == null ? null : new()
             {

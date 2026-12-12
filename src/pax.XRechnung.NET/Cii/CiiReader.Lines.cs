@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
-using pax.XRechnung.NET.XmlModels;
+using pax.XRechnung.NET.Semantics;
 using static pax.XRechnung.NET.CiiNames;
 
 namespace pax.XRechnung.NET;
 
 internal sealed partial class CiiReader
 {
-    private XmlInvoiceLine Line(XElement line)
+    private InvoiceLine Line(XElement line)
     {
         var document = Required(line, Ram + "AssociatedDocumentLineDocument");
         var agreement = Required(line, Ram + "SpecifiedLineTradeAgreement");
@@ -24,16 +24,17 @@ internal sealed partial class CiiReader
             Item = Product(Required(line, Ram + "SpecifiedTradeProduct"), Required(settlement, Ram + "ApplicableTradeTax")),
             OrderLineReference = order == null ? null : new() { LineId = order },
             PriceDetails = Price(agreement, id.Content),
+            VatInclusiveUnitPrice = IncludedPrice(agreement),
             InvoicedQuantity = QuantityOf(Required(delivery, Ram + "BilledQuantity")),
             InvoicePeriod = Period(settlement),
-            Allowances = settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Select(Adjustment).ToList(),
+            Allowances = settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Select(Adjustment).ToInvoiceValues(),
             LineExtensionAmount = Money(totals, "LineTotalAmount"),
             DocumentReference = settlement.Element(Ram + "AdditionalReferencedDocument") is { } doc ? Document(doc) : null,
             BuyerAccountingReference = Optional(settlement.Element(Ram + "ReceivableSpecifiedTradeAccountingAccount"), "ID")
         };
     }
 
-    private XmlItem Product(XElement item, XElement tax) => new()
+    private Item Product(XElement item, XElement tax) => new()
     {
         Name = Text(item, "Name"), Description = Optional(item, "Description"),
         StandardIdentifier = IdentifierOf(item, "GlobalID") is { } global ? new() { Id = global } : null,
@@ -43,22 +44,31 @@ internal sealed partial class CiiReader
         CountryOfOrigin = Optional(item.Element(Ram + "OriginTradeCountry"), "ID") is { } country
             ? new() { IdentificationCode = country } : null,
         Attributes = item.Elements(Ram + "ApplicableProductCharacteristic").Select(a =>
-            new XmlItemAttributes { Name = Text(a, "Description"), Value = Text(a, "Value") }).ToList(),
+            new ProductProperty { Name = Text(a, "Description"), Value = Text(a, "Value") }).ToInvoiceValues(),
         CommodityClassifications = item.Elements(Ram + "DesignatedProductClassification")
-            .Select(c => Required(c, Ram + "ClassCode")).Select(c => new XmlCommodityClassification
+            .Select(c => Required(c, Ram + "ClassCode")).Select(c => new CommodityClassification
             {
                 ItemClassificationCode = new()
                 {
                     Content = Value(c), ListId = Attribute(c, "listID") ?? "",
                     ListVersionId = Attribute(c, "listVersionID")
                 }
-            }).ToList()
+            }).ToInvoiceValues()
     };
 
-    private XmlPrice Price(XElement agreement, string lineId)
+    // BT-X-619 is independent of the pre-discount price (BT-148).
+    private decimal? IncludedPrice(XElement agreement)
+    {
+        if (!v26 || agreement.Element(Ram + "NetPriceProductTradePrice")?.Element(Ram + "IncludedTradeTax") is not { } tax ||
+            tax.Element(Ram + "GrandTotalAmount") is null) return null;
+        if (Text(tax, "TypeCode") != "VAT") throw new NotSupportedException("BT-X-619 requires VAT.");
+        return Number(tax, "GrandTotalAmount");
+    }
+
+    private Price Price(XElement agreement, string lineId)
     {
         var net = Required(agreement, Ram + "NetPriceProductTradePrice");
-        var price = new XmlPrice
+        var price = new Price
         {
             PriceAmount = Money(net, "ChargeAmount"),
             PriceBaseQuantity = net.Element(Ram + "BasisQuantity") is { } basis ? QuantityOf(basis) : null
@@ -75,17 +85,16 @@ internal sealed partial class CiiReader
         var amount = Money(gross, "ChargeAmount");
         if (gross.Element(Ram + "AppliedTradeAllowanceCharge") is { } discount)
         {
-            price.AllowanceCharge = Adjustment(discount);
-            if (price.AllowanceCharge.AllowanceBaseAmount is { } declared && declared.Value != amount.Value)
+            var adjustment = Adjustment(discount);
+            if (adjustment.AllowanceBaseAmount is { } declared && declared.Value != amount.Value)
                 conflicts.Add(new($"BG-25[{lineId}]/BT-148",
                     FormattableString.Invariant($"Allowance basis {declared.Value} differs from BT-148 gross price {amount.Value}.")));
-            price.AllowanceCharge.AllowanceBaseAmount = amount;
+            return price with { AllowanceCharge = adjustment with { AllowanceBaseAmount = amount } };
         }
-        else price.GrossPrice = amount;
-        return price;
+        return price with { GrossPrice = amount };
     }
 
-    private XmlAllowanceCharge Adjustment(XElement e) => new()
+    private Adjustment Adjustment(XElement e) => new()
     {
         ChargeIndicator = XmlConvert.ToBoolean(Value(Required(Required(e, Ram + "ChargeIndicator"), Udt + "Indicator"))),
         AllowancePercentage = Number(e, "CalculationPercent"),
@@ -94,7 +103,7 @@ internal sealed partial class CiiReader
         TaxCategory = e.Element(Ram + "CategoryTradeTax") is { } tax ? Tax(tax) : null
     };
 
-    private XmlTaxCategory Tax(XElement tax) => new()
+    private TaxCategory Tax(XElement tax) => new()
     {
         Id = new() { Content = Text(tax, "CategoryCode") }, Percent = Number(tax, "RateApplicablePercent"),
         TaxScheme = new() { Id = new() { Content = Text(tax, "TypeCode") } },
@@ -104,16 +113,16 @@ internal sealed partial class CiiReader
 
     private string Note(XElement note)
     {
-        var parsed = new XmlInvoiceNote { Note = Text(note, "Content"), SubjectCode = Optional(note, "SubjectCode") };
-        if (new XmlInvoiceNote { Content = parsed.Content }.SubjectCode != parsed.SubjectCode)
+        var parsed = new XmlModels.XmlInvoiceNote { Note = Text(note, "Content"), SubjectCode = Optional(note, "SubjectCode") };
+        if (new XmlModels.XmlInvoiceNote { Content = parsed.Content }.SubjectCode != parsed.SubjectCode)
             throw new NotSupportedException("The note cannot be represented unambiguously using the #subject# convention.");
         return parsed.Content;
     }
 
-    private XmlPeriod? Period(XElement parent) => parent.Element(Ram + "BillingSpecifiedPeriod") is { } period
+    private Period? Period(XElement parent) => parent.Element(Ram + "BillingSpecifiedPeriod") is { } period
         ? new() { StartDate = Date(period, "StartDateTime"), EndDate = Date(period, "EndDateTime") } : null;
 
-    private XmlDate? Date(XElement? parent, string name)
+    private DateOnly? Date(XElement? parent, string name)
     {
         if (parent?.Element(Ram + name) is not { } date) return null;
         var text = Required(date, name switch
@@ -124,7 +133,7 @@ internal sealed partial class CiiReader
         });
         if (Attribute(text, "format") != "102")
             throw new NotSupportedException($"Unsupported date format in {name}.");
-        return new() { Value = DateOnly.ParseExact(Value(text), "yyyyMMdd", CultureInfo.InvariantCulture) };
+        return DateOnly.ParseExact(Value(text), "yyyyMMdd", CultureInfo.InvariantCulture);
     }
 
     private Identifier? IdentifierOf(XElement? parent, string name) =>
@@ -135,7 +144,7 @@ internal sealed partial class CiiReader
     private Amount Money(XElement parent, string name)
     {
         var element = Required(parent, Ram + name);
-        return new() { Value = DecimalValue(element), CurrencyID = Attribute(element, "currencyID") ?? currency };
+        return new() { Value = DecimalValue(element), CurrencyCode = Attribute(element, "currencyID") ?? currency };
     }
 
     private decimal? Number(XElement parent, string name) => parent.Element(Ram + name) is { } e ? DecimalValue(e) : null;

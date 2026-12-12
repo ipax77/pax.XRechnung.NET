@@ -18,7 +18,7 @@ public class SellerAnnotationDto : PartyDetails, IPartyBaseDto
     [ValidCode(CodeListType.Country_Codes_8)]
     public string CountryCode { get; set; } = string.Empty;
     public string Telefone { get; set; } = string.Empty;
-    [Required]
+    [TargetRequired(InvoiceFields.SellerEmail)]
     public string Email { get; set; } = string.Empty;
     [Required]
     public string RegistrationName { get; set; } = string.Empty;

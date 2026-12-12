@@ -122,6 +122,14 @@
     <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/4. Factur-X_1.07.3_EXTENDED/_XSLT_EXTENDED/*.xslt;Resources/Zugferd/2.3.3/Schema/4. Factur-X_1.07.3_EXTENDED/_XSLT_EXTENDED/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/4. Factur-X_1.07.3_EXTENDED/_XSLT_EXTENDED/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/3. Factur-X_1.07.3_EN16931/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/_XSLT_EN16931/*.xslt;Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/_XSLT_EN16931/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/3. Factur-X_1.07.3_EN16931/_XSLT_EN16931/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.6/Schema/2_Factur-X_1.10.0_BASIC/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.6.Schema/2_Factur-X_1.10.0_BASIC/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.6/Schema/2_Factur-X_1.10.0_BASIC/_XSLT_BASIC/*.xslt;Resources/Zugferd/2.6/Schema/2_Factur-X_1.10.0_BASIC/_XSLT_BASIC/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.6.Schema/2_Factur-X_1.10.0_BASIC/_XSLT_BASIC/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.6/Schema/4_Factur-X_1.10.0_EXTENDED/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.6.Schema/4_Factur-X_1.10.0_EXTENDED/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.6/Schema/4_Factur-X_1.10.0_EXTENDED/_XSLT_EXTENDED/*.xslt;Resources/Zugferd/2.6/Schema/4_Factur-X_1.10.0_EXTENDED/_XSLT_EXTENDED/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.6.Schema/4_Factur-X_1.10.0_EXTENDED/_XSLT_EXTENDED/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.6/Schema/3_Factur-X_1.10.0_EN16931/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.6.Schema/3_Factur-X_1.10.0_EN16931/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.6/Schema/3_Factur-X_1.10.0_EN16931/_XSLT_EN16931/*.xslt;Resources/Zugferd/2.6/Schema/3_Factur-X_1.10.0_EN16931/_XSLT_EN16931/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.6.Schema/3_Factur-X_1.10.0_EN16931/_XSLT_EN16931/%(Filename)%(Extension)" />
+    <None Remove="Resources/Zugferd/2.6/**/*" />
+    <None Include="Resources/Zugferd/2.6/**/*" Pack="true" PackagePath="validation-rules/Zugferd-2.6/%(RecursiveDir)%(Filename)%(Extension)" />
     <None Remove="Resources/Zugferd/2.3.3/**/*" />
     <!-- Shorten only the package directories for the additional profiles (NuGet NU5123). -->
     <None Include="Resources/Zugferd/2.3.3/Schema/2. Factur-X_1.07.3_BASIC/**/*" Pack="true" PackagePath="validation-rules/Zugferd-2.3.3/Basic/%(RecursiveDir)%(Filename)%(Extension)" />

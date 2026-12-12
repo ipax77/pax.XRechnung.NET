@@ -12,6 +12,27 @@
 - Read and write [XRechnung UBL and CII, ZUGFeRD Basic, EN16931 and Extended](#zugferd-import-and-export) with the same invoice model.
 
 
+## Semantic invoice API
+
+The working tree adds `InvoiceDraft`, immutable `InvoiceModel` snapshots and
+versioned targets for XRechnung 3.0.2 and ZUGFeRD 2.3.3 and 2.6. Existing
+`InvoiceFormat` callers keep their previous versions. XRechnung 4.0 preview
+targets provide field checks only.
+
+```csharp
+var target = InvoiceTargets.Zugferd.V26.En16931;
+var read = InvoiceReader.ReadModel(xml, target);
+if (read.Model is { } invoice)
+{
+    var exported = InvoiceWriter.Export(invoice, InvoiceTargets.XRechnung.V302.Ubl);
+    // Inspect exported.Diagnostics. XML is available only after successful validation.
+}
+```
+
+ZUGFeRD releases share profile identifiers. Specify a source release when
+reading CII or inspect `read.Candidates`. See the [API guide and mapping matrix](https://github.com/ipax77/pax.XRechnung.NET/blob/main/docs/semantic-invoices.md)
+for creation, editing and conversion limits. Extended support is partial.
+
 ## Getting started
 
 ### Rich invoice generation (POC)

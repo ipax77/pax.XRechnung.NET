@@ -158,7 +158,9 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
     /// </summary>
     /// <param name="dto"></param>
     /// <returns></returns>
-    public virtual XmlInvoice ToXml(TInvoiceDto dto)
+    public virtual XmlInvoice ToXml(TInvoiceDto dto) => MapFields(dto, includeTotals: true);
+
+    internal XmlInvoice MapFields(TInvoiceDto dto, bool includeTotals, decimal thirdPartyAmount = 0m)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
@@ -216,6 +218,8 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             xml.AllowanceCharges = details.AllowanceCharges;
         }
 
+        if (!includeTotals) return xml;
+
         // An imported invoice is a declaration, not a request for a new calculation.
         // In particular, do not infer exemption from a zero rate or overwrite a paid balance.
         if (details?.LegalMonetaryTotal is { } declared)
@@ -223,7 +227,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             if (declared.PayableAmount.CurrencyID != xml.DocumentCurrencyCode ||
                 declared.LineExtensionAmount.Value != xml.InvoiceLines.Sum(line => line.LineExtensionAmount.Value) ||
                 declared.PayableAmount.Value != declared.TaxInclusiveAmount.Value - (declared.PrepaidAmount?.Value ?? 0m)
-                    + (declared.PayableRoundingAmount?.Value ?? 0m))
+                    + thirdPartyAmount + (declared.PayableRoundingAmount?.Value ?? 0m))
             {
                 throw new InvalidOperationException(
                     "Declared totals disagree with the currency, net lines or balance. Update the monetary and VAT totals before export.");

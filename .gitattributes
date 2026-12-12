@@ -4,3 +4,4 @@ src/pax.XRechnung.NET.tests/Resources/zugferd/** -text
 src/pax.XRechnung.NET/Resources/Schematrons/XRechnung-2026-08-31/*-CII-validation.xsl -text
 src/pax.XRechnung.NET/Resources/Schematrons/XRechnung-2026-08-31/*.xsd -text
 src/pax.XRechnung.NET.tests/Resources/xrechnung-cii/*.xml -text
+src/pax.XRechnung.NET/Resources/Zugferd/2.6/Schema/** -text

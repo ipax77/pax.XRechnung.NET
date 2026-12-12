@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-using pax.XRechnung.NET.XmlModels;
+using pax.XRechnung.NET.Semantics;
 using static pax.XRechnung.NET.CiiNames;
 
 namespace pax.XRechnung.NET;
@@ -13,74 +13,88 @@ public static partial class ZugferdXmlWriter
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     /// <summary>Serializes without running Schematron. Use ZugferdXmlValidator on the result before delivery.</summary>
-    public static string Serialize(XmlInvoice invoice) => Utf8.GetString(SerializeUtf8(invoice));
+    public static string Serialize(XmlModels.XmlInvoice invoice) => Utf8.GetString(SerializeUtf8(invoice));
 
     /// <summary>Serializes deterministic UTF-8 bytes without a BOM. Unsupported conversions throw NotSupportedException.</summary>
-    public static byte[] SerializeUtf8(XmlInvoice invoice) => SerializeUtf8(invoice, Guideline);
+    public static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice) => SerializeUtf8(invoice, Guideline);
 
-    internal static byte[] SerializeUtf8(XmlInvoice invoice, string guideline)
+    /// <summary>Write a calculated Comfort invoice without a UBL intermediate.</summary>
+    public static byte[] SerializeModelUtf8(InvoiceModel invoice)
+    {
+        var issues = InvoiceMetadata.For(InvoiceTargets.Zugferd.V233.En16931).Check(invoice);
+        if (issues.Count > 0) throw new NotSupportedException(issues[0].Message);
+        return WriteChecked(invoice, Guideline);
+    }
+
+    internal static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice, string guideline)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        var issues = CheckConversion(invoice, guideline == Extended);
+        var model = UblMapper.FromXml(invoice);
+        var issues = CheckConversion(model, guideline == Extended);
         if (issues.Count > 0)
             throw new NotSupportedException(string.Join(Environment.NewLine, issues.Select(d => $"{d.Path}: {d.Message}")));
+        return WriteChecked(model, guideline);
+    }
 
-        var root = new XElement(Rsm + "CrossIndustryInvoice",
+    // The target or the legacy entry point has already checked conversion eligibility.
+    internal static byte[] WriteChecked(InvoiceModel invoice, string guideline)
+    {
+        var xml = new CiiInvoiceXml(new XElement(Rsm + "CrossIndustryInvoice",
             new XAttribute(XNamespace.Xmlns + "rsm", Rsm.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "ram", Ram.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "udt", Udt.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "qdt", Qdt.NamespaceName),
             new XElement(Rsm + "ExchangedDocumentContext",
-                Container("BusinessProcessSpecifiedDocumentContextParameter", Optional("ID", invoice.ProfileId)),
+                Container("BusinessProcessSpecifiedDocumentContextParameter", Optional("ID", invoice.BusinessProcessId)),
                 Element("GuidelineSpecifiedDocumentContextParameter", Element("ID", guideline))),
             new XElement(Rsm + "ExchangedDocument",
                 Id("ID", invoice.Id), Element("TypeCode", invoice.InvoiceTypeCode),
                 Date("IssueDateTime", invoice.IssueDate), invoice.Notes.Select(Note)),
             new XElement(Rsm + "SupplyChainTradeTransaction",
-                invoice.InvoiceLines.Select(Line), Agreement(invoice), Delivery(invoice), Settlement(invoice)));
+                invoice.Lines.Select(Line), Agreement(invoice), Delivery(invoice), Settlement(invoice))));
 
         using var stream = new MemoryStream();
         using (var writer = XmlWriter.Create(stream, new XmlWriterSettings
         {
             Encoding = Utf8, Indent = true, NewLineChars = "\n", NewLineHandling = NewLineHandling.Entitize
         }))
-            new XDocument(root).Save(writer);
+            new XDocument(xml.Root).Save(writer);
         return stream.ToArray();
     }
 
-    private static XElement Agreement(XmlInvoice invoice) => Element("ApplicableHeaderTradeAgreement",
-        Optional("BuyerReference", invoice.BuyerReference),
-        Party("SellerTradeParty", invoice.SellerParty.Party),
-        Party("BuyerTradeParty", invoice.BuyerParty.Party),
+    private static XElement Agreement(InvoiceModel invoice) => Element("ApplicableHeaderTradeAgreement",
+        Optional("BuyerReference", invoice.BuyerReferences.Count == 0 ? null : invoice.BuyerReferences[0].Value),
+        Party("SellerTradeParty", invoice.Seller),
+        Party("BuyerTradeParty", invoice.Buyer),
         invoice.TaxRepresentativeParty is { } representative ? Element("SellerTaxRepresentativeTradeParty",
             Element("Name", representative.PartyName.Name), Address(representative.PostalAddress),
             Element("SpecifiedTaxRegistration", Element("ID", new XAttribute("schemeID", "VA"),
-                representative.PartyTaxScheme.CompanyId))) : null,
+                representative.PartyTaxScheme.CompanyIdentifier.Content))) : null,
         Container("SellerOrderReferencedDocument", Optional("IssuerAssignedID", invoice.OrderReference?.SalesOrderId)),
         Container("BuyerOrderReferencedDocument", Id("IssuerAssignedID", invoice.OrderReference?.Id)),
         Container("ContractReferencedDocument", Id("IssuerAssignedID", invoice.ContractDocumentReference?.Id)),
         invoice.OriginatorDocumentReference is { } tender ? Element("AdditionalReferencedDocument",
             Id("IssuerAssignedID", tender.Id), Element("TypeCode", "50")) : null,
-        invoice.AdditionalDocumentReferences.Select(Document),
+        invoice.Documents.Select(Document),
         invoice.ProjectReference is { } project && !string.IsNullOrWhiteSpace(project.Id.Content) ? Element("SpecifiedProcuringProject",
             Id("ID", project.Id), Element("Name", string.IsNullOrWhiteSpace(project.ProjectName) ? project.Id.Content : project.ProjectName)) : null);
 
-    private static XElement Document(XmlAdditionalDocumentReference document)
+    private static XElement Document(DocumentReference document)
     {
         if (document.DocumentTypeCode == "130")
             return Element("AdditionalReferencedDocument", Element("IssuerAssignedID", document.Id.Content),
                 Element("TypeCode", "130"), Optional("ReferenceTypeCode", document.Id.SchemeIdentifier));
-        var binary = document.Attachment?.EmbeddedDocumentBinaryObject;
+        var binary = document.Attachment?.EmbeddedFile;
         return Element("AdditionalReferencedDocument", Id("IssuerAssignedID", document.Id),
-            Optional("URIID", document.Attachment?.ExternalReference?.Uri),
+            Optional("URIID", document.Attachment?.ExternalReference?.Location),
             Element("TypeCode", document.DocumentTypeCode ?? "916"), Optional("Name", document.DocumentDescription),
             binary is null ? null : Element("AttachmentBinaryObject", new XAttribute("mimeCode", binary.MimeCode),
                 new XAttribute("filename", binary.FileName), binary.Content));
     }
 
-    private static XElement Party(string name, XmlParty party)
+    private static XElement Party(string name, Party party)
     {
-        var legal = party.PartyLegalEntity;
+        var legal = party.LegalEntity;
         var contact = party.Contact;
         return Element(name,
             party.Identifiers.Select(i => i.Id).Where(id => id.SchemeIdentifier != "SEPA").OrderBy(i => i.SchemeIdentifier is not null)
@@ -94,18 +108,18 @@ public static partial class ZugferdXmlWriter
             Address(party.PostalAddress),
             party.EndpointId is { Content.Length: > 0 } endpoint ? Element("URIUniversalCommunication",
                 Element("URIID", Attribute("schemeID", endpoint.SchemeId), endpoint.Content)) : null,
-            party.PartyTaxSchemes.Select(reg => Element("SpecifiedTaxRegistration",
+            party.TaxRegistrations.Select(reg => Element("SpecifiedTaxRegistration",
                 Element("ID", new XAttribute("schemeID", string.Equals(reg.TaxScheme.Id.Content, "VAT",
-                    StringComparison.OrdinalIgnoreCase) ? "VA" : "FC"), reg.CompanyId))));
+                    StringComparison.OrdinalIgnoreCase) ? "VA" : "FC"), reg.CompanyIdentifier.Content))));
     }
 
-    private static XElement Address(XmlPostalAddress address) => Element("PostalTradeAddress",
+    private static XElement Address(Address address) => Element("PostalTradeAddress",
         Optional("PostcodeCode", address.PostCode), Optional("LineOne", address.StreetName),
-        Optional("LineTwo", address.AdditionalStreetName), Optional("LineThree", address.BlockName),
+        Optional("LineTwo", address.AdditionalStreetName), Optional("LineThree", address.ThirdLine),
         Optional("CityName", address.City), Element("CountryID", address.Country.IdentificationCode),
         Optional("CountrySubDivisionName", address.CountrySubentity));
 
-    private static XElement Delivery(XmlInvoice invoice)
+    private static XElement Delivery(InvoiceModel invoice)
     {
         var delivery = invoice.Delivery;
         var location = delivery?.DeliveryLocation;
@@ -118,7 +132,7 @@ public static partial class ZugferdXmlWriter
             Container("ReceivingAdviceReferencedDocument", Id("IssuerAssignedID", invoice.ReceiptDocumentReference?.Id)));
     }
 
-    private static XElement Line(XmlInvoiceLine line)
+    private static XElement Line(InvoiceLine line)
     {
         var item = line.Item;
         var price = line.PriceDetails;
@@ -142,7 +156,9 @@ public static partial class ZugferdXmlWriter
                     Element("ChargeAmount", gross.Value), QuantityElement("BasisQuantity", price.PriceBaseQuantity),
                     discount is null ? null : Adjustment(discount, true)),
                 Element("NetPriceProductTradePrice", Element("ChargeAmount", price.PriceAmount.Value),
-                    QuantityElement("BasisQuantity", price.PriceBaseQuantity))),
+                    QuantityElement("BasisQuantity", price.PriceBaseQuantity),
+                    line.VatInclusiveUnitPrice is { } inclusive ? Element("IncludedTradeTax",
+                        Element("TypeCode", "VAT"), Element("GrandTotalAmount", inclusive)) : null)),
             Element("SpecifiedLineTradeDelivery", QuantityElement("BilledQuantity", line.InvoicedQuantity)),
             Element("SpecifiedLineTradeSettlement", Tax(line.Item.ClassifiedTaxCategory),
                 Period(line.InvoicePeriod), line.Allowances.Select(a => Adjustment(a)),
@@ -151,24 +167,24 @@ public static partial class ZugferdXmlWriter
                 Container("ReceivableSpecifiedTradeAccountingAccount", Optional("ID", line.BuyerAccountingReference))));
     }
 
-    private static XElement Settlement(XmlInvoice invoice)
+    private static XElement Settlement(InvoiceModel invoice)
     {
-        var totals = invoice.LegalMonetaryTotal;
-        var tax = invoice.TaxTotals.Single(t => t.TaxAmount.CurrencyID == invoice.DocumentCurrencyCode);
+        var totals = invoice.Totals;
+        var tax = invoice.TaxTotals.Single(t => t.TaxAmount.CurrencyCode == invoice.CurrencyCode);
         var creditor = Creditors(invoice).SingleOrDefault();
-        var mandate = invoice.PaymentInstructions.SingleOrDefault(p => p.PaymentMandate != null)?.PaymentMandate;
+        var mandate = invoice.Payments.SingleOrDefault(p => p.PaymentMandate != null)?.PaymentMandate;
         return Element("ApplicableHeaderTradeSettlement",
             Optional("CreditorReferenceID", creditor?.Content),
-            Optional("PaymentReference", invoice.PaymentInstructions.FirstOrDefault()?.PaymentId),
+            Optional("PaymentReference", invoice.Payments.Count == 0 ? invoice.StandalonePaymentReference : invoice.Payments[0].PaymentId),
             Optional("TaxCurrencyCode", invoice.TaxCurrencyCode),
-            Element("InvoiceCurrencyCode", invoice.DocumentCurrencyCode),
+            Element("InvoiceCurrencyCode", invoice.CurrencyCode),
             invoice.PayeeParty is { } payee ? Element("PayeeTradeParty",
                 payee.Identifiers.Where(i => i.Id.SchemeIdentifier != "SEPA").Select(i => Id(i.Id.SchemeIdentifier == null ? "ID" : "GlobalID", i.Id)), Element("Name", payee.PartyName.Name),
-                Container("SpecifiedLegalOrganization", Id("ID", payee.PartyLegalEntity?.CompanyIdentifier))) : null,
-            invoice.PaymentInstructions.Select(Payment),
-            tax.TaxSubTotal.Select((group, i) => Tax(group.TaxCategory, group, header: i == 0 ? invoice : null)),
+                Container("SpecifiedLegalOrganization", Id("ID", payee.LegalEntity?.CompanyIdentifier))) : null,
+            invoice.Payments.Select(Payment),
+            tax.Subtotals.Select((group, i) => Tax(group.TaxCategory, group, header: i == 0 ? invoice : null)),
             Period(invoice.InvoicePeriod),
-            invoice.AllowanceCharges.Select(a => Adjustment(a)),
+            invoice.Adjustments.Select(a => Adjustment(a)),
             Container("SpecifiedTradePaymentTerms", Optional("Description", invoice.PaymentTerms?.Note),
                 Date("DueDateDateTime", invoice.DueDate), Id("DirectDebitMandateID", mandate?.Id)),
             Element("SpecifiedTradeSettlementHeaderMonetarySummation",
@@ -176,7 +192,7 @@ public static partial class ZugferdXmlWriter
                 Money("AllowanceTotalAmount", totals.SumOfAllowancesOnDocumentLevel),
                 Money("TaxBasisTotalAmount", totals.TaxExclusiveAmount),
                 invoice.TaxTotals.OrderBy(t => t != tax).Select(t => Element("TaxTotalAmount",
-                    new XAttribute("currencyID", t.TaxAmount.CurrencyID), Format(t.TaxAmount))),
+                    new XAttribute("currencyID", t.TaxAmount.CurrencyCode), Format(t.TaxAmount))),
                 Money("RoundingAmount", totals.PayableRoundingAmount), Money("GrandTotalAmount", totals.TaxInclusiveAmount),
                 Money("TotalPrepaidAmount", totals.PrepaidAmount), Money("DuePayableAmount", totals.PayableAmount)),
             invoice.BillingReferences.Select(b => b.InvoiceDocumentReference).Select(d =>
@@ -189,13 +205,13 @@ public static partial class ZugferdXmlWriter
                     Id("IssuerAssignedID", d.Id), Date("FormattedIssueDateTime", d.IssueDate)) : null)));
     }
 
-    private static XElement Payment(XmlPaymentMeans payment)
+    private static XElement Payment(PaymentInstruction payment)
     {
         var account = payment.PayeeFinancialAccount;
         var proprietary = account != null && (account.IsProprietary ||
-            (payment.PaymentMeansTypeCode == "42" && !account.Id.Content.Take(2).All(char.IsAsciiLetter)));
+            (payment.MeansCode == "42" && !account.Id.Content.Take(2).All(char.IsAsciiLetter)));
         return Element("SpecifiedTradeSettlementPaymentMeans",
-            Element("TypeCode", payment.PaymentMeansTypeCode), Optional("Information", payment.PaymentMeansText),
+            Element("TypeCode", payment.MeansCode), Optional("Information", payment.MeansText),
             payment.PaymentCardInformation is { } card ? Element("ApplicableTradeSettlementFinancialCard",
                 Element("ID", card.Number), Optional("CardholderName", card.Name)) : null,
             Container("PayerPartyDebtorFinancialAccount", Id("IBANID", payment.PaymentMandate?.PayerFinancialAccount.Id)),
@@ -205,7 +221,7 @@ public static partial class ZugferdXmlWriter
             Container("PayeeSpecifiedCreditorFinancialInstitution", Id("BICID", account?.FinancialInstitutionBranch?.Id)));
     }
 
-    private static XElement Tax(XmlTaxCategory category, XmlTaxSubTotal? group = null, bool adjustment = false, XmlInvoice? header = null, Amount? advance = null) =>
+    private static XElement Tax(TaxCategory category, VatSubtotal? group = null, bool adjustment = false, InvoiceModel? header = null, Amount? advance = null) =>
         Element(advance != null ? "IncludedTradeTax" : adjustment ? "CategoryTradeTax" : "ApplicableTradeTax",
             Money("CalculatedAmount", advance ?? group?.TaxAmount), Element("TypeCode", category.TaxScheme.Id.Content),
             Optional("ExemptionReason", category.ExemptionReason), Money("BasisAmount", group?.TaxableAmount),
@@ -217,7 +233,7 @@ public static partial class ZugferdXmlWriter
             }),
             category.Percent.HasValue ? Element("RateApplicablePercent", category.Percent.Value) : null);
 
-    private static XElement Adjustment(XmlAllowanceCharge charge, bool price = false) =>
+    private static XElement Adjustment(Adjustment charge, bool price = false) =>
         Element(price ? "AppliedTradeAllowanceCharge" : "SpecifiedTradeAllowanceCharge",
             Element("ChargeIndicator", new XElement(Udt + "Indicator", charge.ChargeIndicator)),
             charge.AllowancePercentage is { } percent ? Element("CalculationPercent", percent) : null,
@@ -228,14 +244,14 @@ public static partial class ZugferdXmlWriter
 
     private static XElement Note(string content)
     {
-        var note = new XmlInvoiceNote { Content = content };
+        var note = new XmlModels.XmlInvoiceNote { Content = content };
         return Element("IncludedNote", Element("Content", note.Note), Optional("SubjectCode", note.SubjectCode));
     }
 
-    private static XElement? Period(XmlPeriod? period) => Container("BillingSpecifiedPeriod",
+    private static XElement? Period(Period? period) => Container("BillingSpecifiedPeriod",
         Date("StartDateTime", period?.StartDate), Date("EndDateTime", period?.EndDate));
 
-    private static XElement? Date(string name, XmlDate? date) => date is null ? null :
+    private static XElement? Date(string name, DateOnly? date) => date is null ? null :
         Element(name, new XElement(name switch
         {
             "FormattedIssueDateTime" or "FormattedReceivedDateTime" => Qdt + "DateTimeString",

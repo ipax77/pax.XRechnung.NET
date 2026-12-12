@@ -15,13 +15,16 @@ public static class InvoiceCalculator
     /// Invalid or unsupported input returns diagnostics and no snapshot.
     /// </summary>
     /// <param name="input">Ordinary invoice business data; no caller-supplied totals.</param>
-    public static InvoiceCalculationResult Calculate(InvoiceInput? input)
+    public static InvoiceCalculationResult Calculate(InvoiceInput? input) => CalculateCore(input, legacy: true);
+
+    // Keep the published InvoiceInput contract. Drafts validate profile-specific requirements at export.
+    internal static InvoiceCalculationResult CalculateCore(InvoiceInput? input, bool legacy)
     {
         var errors = new List<InvoiceDiagnostic>();
         if (input is null)
             return Failure([new("INV-REQUIRED", "$", "Supply invoice business data.")]);
 
-        Validate(input, errors);
+        Validate(input, errors, legacy);
         if (errors.Count != 0)
             return Failure(errors);
 
@@ -55,7 +58,7 @@ public static class InvoiceCalculator
                     if (!MonetaryRange(unrounded, currentPath + ".Adjustments", errors))
                         return Failure(errors);
                 }
-                if (unrounded.CompareTo(0m) < 0)
+                if (legacy && unrounded.CompareTo(0m) < 0)
                     errors.Add(new("INV-LINE-NET", currentPath + ".Adjustments", "Line allowances must not exceed the line price plus charges."));
                 var net = unrounded.RoundToCents();
                 lines.Add(new(line, net));
@@ -78,7 +81,7 @@ public static class InvoiceCalculator
             currentPath = "DocumentAdjustments";
             foreach (var (vat, basis) in buckets.OrderBy(pair => pair.Key.CategoryCode, StringComparer.Ordinal).ThenBy(pair => pair.Key.Rate))
             {
-                if (basis < 0)
+                if (legacy && basis < 0)
                     errors.Add(new("INV-TAX-BASE", currentPath,
                         FormattableString.Invariant($"Allowances exceed the taxable base for VAT {vat.CategoryCode} at {vat.Rate}%. Reduce allowances in this VAT group.")));
                 var tax = ExactInvoiceAmount.Multiply(basis, vat.Rate).DivideBy100().RoundToCents();
@@ -112,22 +115,22 @@ public static class InvoiceCalculator
     private static decimal Round(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
     private static InvoiceCalculationResult Failure(IEnumerable<InvoiceDiagnostic> errors) => new(null, Array.AsReadOnly(errors.ToArray()));
 
-    private static void Validate(InvoiceInput input, List<InvoiceDiagnostic> errors)
+    private static void Validate(InvoiceInput input, List<InvoiceDiagnostic> errors, bool legacy)
     {
         Text(input.Number, "Number", errors, required: true);
-        Text(input.BuyerReference, "BuyerReference", errors, required: true);
+        Text(input.BuyerReference, "BuyerReference", errors, required: legacy);
         Text(input.Note, "Note", errors);
         Text(input.PaymentTerms, "PaymentTerms", errors);
         Code(input.CurrencyCode, "CurrencyCode", "Currency_Codes", errors);
         if (input.IssueDate == default)
             errors.Add(new("INV-REQUIRED", "IssueDate", "Supply an invoice issue date."));
-        if (input.DueDate == default)
+        if (legacy && input.DueDate == default)
             errors.Add(new("INV-REQUIRED", "DueDate", "Supply a payment due date."));
-        else if (input.DueDate < input.IssueDate)
+        else if (input.DueDate != default && input.DueDate < input.IssueDate)
             errors.Add(new("INV-DATE", "DueDate", "The due date must be on or after the issue date."));
-        Party(input.Seller, "Seller", true, errors);
-        Party(input.Buyer, "Buyer", false, errors);
-        Payment(input.Payment, errors);
+        Party(input.Seller, "Seller", true, errors, legacy);
+        Party(input.Buyer, "Buyer", false, errors, legacy);
+        if (legacy || !string.IsNullOrEmpty(input.Payment.Iban)) Payment(input.Payment, errors);
         if (input.Lines is null || input.Lines.Count == 0)
             errors.Add(new("INV-REQUIRED", "Lines", "Supply at least one invoice line."));
         else
@@ -149,7 +152,7 @@ public static class InvoiceCalculator
                 Text(line.Description, path + ".Description", errors);
                 if (line.Quantity <= 0)
                     errors.Add(new("INV-QUANTITY", path + ".Quantity", "Use a positive quantity; credit notes and negative lines are not supported."));
-                if (line.UnitPrice < 0)
+                if (legacy && line.UnitPrice < 0)
                     errors.Add(new("INV-PRICE", path + ".UnitPrice", "Use a nonnegative net price per one unit."));
                 MonetaryRange(line.UnitPrice, path + ".UnitPrice", errors);
                 if (Text(line.UnitCode, path + ".UnitCode", errors, required: true) &&
@@ -163,7 +166,7 @@ public static class InvoiceCalculator
         Adjustments(input.DocumentAdjustments, "DocumentAdjustments", null, true, errors);
     }
 
-    private static void Party(InvoiceParty? party, string path, bool seller, List<InvoiceDiagnostic> errors)
+    private static void Party(InvoiceParty? party, string path, bool seller, List<InvoiceDiagnostic> errors, bool legacy)
     {
         if (party is null)
         {
@@ -175,19 +178,22 @@ public static class InvoiceCalculator
         Text(party.City, path + ".City", errors, required: true);
         Text(party.Postcode, path + ".Postcode", errors, required: true);
         Code(party.CountryCode, path + ".CountryCode", "Country_Codes", errors);
-        Text(party.VatId, path + ".VatId", errors, required: seller);
+        Text(party.VatId, path + ".VatId", errors, required: seller && legacy);
         if (!string.IsNullOrWhiteSpace(party.VatId) &&
             (party.VatId.Length < 3 || !char.IsAsciiLetterUpper(party.VatId[0]) || !char.IsAsciiLetterUpper(party.VatId[1])))
             errors.Add(new("INV-VAT-ID", path + ".VatId", "Supply a VAT identifier starting with its two-letter country prefix."));
-        Code(party.EndpointSchemeId, path + ".EndpointSchemeId", "EAS", errors);
-        Text(party.EndpointValue, path + ".EndpointValue", errors, required: true);
+        if (legacy || !string.IsNullOrEmpty(party.EndpointValue) || !string.IsNullOrEmpty(party.EndpointSchemeId))
+        {
+            Code(party.EndpointSchemeId, path + ".EndpointSchemeId", "EAS", errors);
+            Text(party.EndpointValue, path + ".EndpointValue", errors, required: true);
+        }
         if (party.EndpointSchemeId == "EM" && !string.IsNullOrWhiteSpace(party.EndpointValue))
             Email(party.EndpointValue, path + ".EndpointValue", errors);
-        Text(party.ContactName, path + ".ContactName", errors, required: seller);
-        Text(party.Phone, path + ".Phone", errors, required: seller);
+        Text(party.ContactName, path + ".ContactName", errors, required: seller && legacy);
+        Text(party.Phone, path + ".Phone", errors, required: seller && legacy);
         if (!string.IsNullOrWhiteSpace(party.Phone) && party.Phone.Count(char.IsAsciiDigit) < 3)
             errors.Add(new("INV-PHONE", path + ".Phone", "Supply a telephone number containing at least three digits."));
-        Text(party.Email, path + ".Email", errors, required: seller);
+        Text(party.Email, path + ".Email", errors, required: seller && legacy);
         if (!string.IsNullOrWhiteSpace(party.Email))
             Email(party.Email, path + ".Email", errors);
     }

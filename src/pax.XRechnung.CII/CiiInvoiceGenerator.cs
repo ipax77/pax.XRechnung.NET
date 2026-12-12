@@ -8,9 +8,9 @@ public static class CiiInvoiceGenerator
 {
     /// <summary>Generates deterministic UTF-8-declared CII without recalculating the snapshot.</summary>
     public static string Serialize(CalculatedInvoice invoice) =>
-        ZugferdXmlWriter.Serialize(UblInvoiceGenerator.Map(invoice));
+        System.Text.Encoding.UTF8.GetString(SerializeUtf8(invoice));
 
     /// <summary>Returns the exact bytes for validation and PDF embedding.</summary>
     public static byte[] SerializeUtf8(CalculatedInvoice invoice) =>
-        ZugferdXmlWriter.SerializeUtf8(UblInvoiceGenerator.Map(invoice));
+        ZugferdXmlWriter.SerializeModelUtf8(invoice.ToModel());
 }

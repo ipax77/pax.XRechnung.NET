@@ -1,5 +1,8 @@
 # Invoice conversion in 0.5.0
 
+This page records the legacy API contract. For the new versioned targets,
+2.6 resources and immutable snapshots, see the [semantic API guide](semantic-invoices.md).
+
 ## Entry points
 
 `InvoiceReader.Read(xml)` checks the root namespace, local name and profile ID.

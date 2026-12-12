@@ -10,23 +10,32 @@ namespace pax.XRechnung.NET;
 /// <summary>Local XML validation for ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 (Comfort).</summary>
 public static class ZugferdXmlValidator
 {
-    private const string ResourcePrefix = "pax.XRechnung.NET.Resources.Zugferd.2.3.3.";
-    private const string ResourceUri = "https://pax.invalid/zugferd/2.3.3/";
+    private const string ResourcePrefix = "pax.XRechnung.NET.Resources.Zugferd.";
+    private const string ResourceUri = "https://pax.invalid/zugferd/";
     private static readonly XNamespace Svrl = "http://purl.oclc.org/dsdl/svrl";
     private static readonly Profile Comfort = new(3, "EN16931", CiiNames.Guideline);
     private static readonly Profile Basic = new(2, "BASIC", CiiNames.Basic);
     private static readonly Profile Extended = new(4, "EXTENDED", CiiNames.Extended);
 
-    private sealed class Profile(int index, string name, string guideline)
+    private static readonly Profile Comfort26 = new(3, "EN16931", CiiNames.Guideline, true);
+    private static readonly Profile Basic26 = new(2, "BASIC", CiiNames.Basic, true);
+    private static readonly Profile Extended26 = new(4, "EXTENDED", CiiNames.Extended, true);
+
+    private sealed class Profile(int index, string name, string guideline, bool v26 = false)
     {
         internal string Guideline { get; } = guideline;
         internal string Name { get; } = name;
-        internal Lazy<XmlSchemaSet> Schemas { get; } = new(() => CompileSchemas(index, name));
-        internal Lazy<CompiledRules> Rules { get; } = new(() => CompileRules(index, name));
+        internal Lazy<XmlSchemaSet> Schemas { get; } = new(() => CompileSchemas(index, name, v26));
+        internal Lazy<CompiledRules> Rules { get; } = new(() => CompileRules(index, name, v26));
     }
 
-    private static string SchemaPath(int index, string name) => $"Schema/{index}. Factur-X_1.07.3_{name}/Factur-X_1.07.3_{name}";
-    private static string StylesheetPath(int index, string name) => $"Schema/{index}. Factur-X_1.07.3_{name}/_XSLT_{name}/FACTUR-X_{name}";
+    private static string Folder(int index, string name, bool v26) => v26
+        ? $"2.6.Schema/{index}_Factur-X_1.10.0_{name}"
+        : $"2.3.3.Schema/{index}. Factur-X_1.07.3_{name}";
+    private static string SchemaPath(int index, string name, bool v26) =>
+        $"{Folder(index, name, v26)}/Factur-X_{(v26 ? "1.10.0" : "1.07.3")}_{name}";
+    private static string StylesheetPath(int index, string name, bool v26 = false) =>
+        $"{Folder(index, name, v26)}/_XSLT_{name}/FACTUR-X_{name}";
 
     /// <summary>Checks the XML schema and pinned profile business rules without network access.</summary>
     /// <param name="xmlText">The exact CII XML to validate.</param>
@@ -35,13 +44,13 @@ public static class ZugferdXmlValidator
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Parser, schema, and engine failures are reported through the result-based API.")]
     internal static InvoiceValidationResult Validate(string xmlText, out XmlDocument? validated,
-        InvoiceFormat format = InvoiceFormat.ZugferdEn16931)
+        InvoiceFormat format = InvoiceFormat.ZugferdEn16931, bool v26 = false)
     {
         var profile = format switch
         {
-            InvoiceFormat.ZugferdEn16931 => Comfort,
-            InvoiceFormat.ZugferdBasic => Basic,
-            InvoiceFormat.ZugferdExtended => Extended,
+            InvoiceFormat.ZugferdEn16931 => v26 ? Comfort26 : Comfort,
+            InvoiceFormat.ZugferdBasic => v26 ? Basic26 : Basic,
+            InvoiceFormat.ZugferdExtended => v26 ? Extended26 : Extended,
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };
         validated = null;
@@ -86,7 +95,7 @@ public static class ZugferdXmlValidator
                 }
             }
 
-            var result = new InvoiceValidationResult(messages) { Conformity = "ZUGFeRD 2.3.3; Factur-X 1.07.3; " + profile.Name };
+            var result = new InvoiceValidationResult(messages) { Conformity = (v26 ? "ZUGFeRD 2.6; Factur-X 1.10.0; " : "ZUGFeRD 2.3.3; Factur-X 1.07.3; ") + profile.Name };
             result.Evaluation = result.IsValid ? "The XML conforms to the supported ZUGFeRD profile." : "The XML contains validation errors.";
             if (result.IsValid) validated = document;
             return result;
@@ -112,7 +121,7 @@ public static class ZugferdXmlValidator
     private static Stream OpenResource(string name) => typeof(ZugferdXmlValidator).Assembly.GetManifestResourceStream(ResourcePrefix + name)
         ?? throw new InvalidOperationException($"Missing ZUGFeRD validation resource: {name}");
 
-    private static XmlSchemaSet CompileSchemas(int index, string profile)
+    private static XmlSchemaSet CompileSchemas(int index, string profile, bool v26)
     {
         var schemas = new XmlSchemaSet { XmlResolver = null };
         // Dependencies are added before their importers; schemaLocation never accesses a file or URL.
@@ -123,7 +132,7 @@ public static class ZugferdXmlValidator
             "_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100", ""
         })
         {
-            var name = SchemaPath(index, profile) + suffix + ".xsd";
+            var name = SchemaPath(index, profile, v26) + suffix + ".xsd";
             using var stream = OpenResource(name);
             using var reader = XmlReader.Create(stream,
                 new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }, ResourceUri + name);
@@ -145,9 +154,9 @@ public static class ZugferdXmlValidator
 
     internal static bool IsConversionCode(int list, string? code) => code != null && ConversionCodes.Value[list].Contains(code);
 
-    private static CompiledRules CompileRules(int index, string profile)
+    private static CompiledRules CompileRules(int index, string profile, bool v26)
     {
-        var path = StylesheetPath(index, profile);
+        var path = StylesheetPath(index, profile, v26);
         var codeDbName = path + "_codedb.xml";
         var processor = new Processor();
         processor.SetProperty("http://saxon.sf.net/feature/allow-external-functions", "false");

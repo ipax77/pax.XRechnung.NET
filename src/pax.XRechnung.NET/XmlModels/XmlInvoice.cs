@@ -8,7 +8,16 @@ namespace pax.XRechnung.NET.XmlModels;
 /// Das Wurzelelement INVOICE
 /// </summary>
 [XmlRoot(ElementName = "Invoice", Namespace = XmlInvoiceWriter.InvoiceSchema)]
-public class XmlInvoice
+public class XmlInvoice : UblInvoiceXml
+{
+    /// <summary>Individual advance payments from the Extended profile.</summary>
+    [XmlIgnore]
+    public List<XmlAdvancePayment> AdvancePayments { get; set; } = [];
+}
+
+/// <summary>UBL Invoice syntax. CII-only declarations remain on the compatibility type.</summary>
+[XmlRoot("Invoice", Namespace = XmlInvoiceWriter.InvoiceSchema)]
+public class UblInvoiceXml
 {
     /// <summary>
     /// CustomizationID
@@ -152,10 +161,6 @@ public class XmlInvoice
     [XmlElement("ProjectReference", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
     [SpecificationId("BT-11")]
     public XmlReference? ProjectReference { get; set; }
-
-    /// <summary>Individual advance payments from the Extended profile.</summary>
-    [XmlIgnore]
-    public List<XmlAdvancePayment> AdvancePayments { get; set; } = [];
 
     /// <summary>Invoiced object (BT-18), distinct from supporting documents.</summary>
     [XmlIgnore]

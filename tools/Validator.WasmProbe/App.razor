@@ -108,6 +108,15 @@
                 findings = validation.Validations.Select(m => new { m.Code, m.RuleSeverity, m.Path, m.Message }).ToArray()
             });
         }
+        foreach (var target in new[] { InvoiceTargets.XRechnung.V302.Ubl, InvoiceTargets.Zugferd.V26.En16931 })
+        {
+            var semantic = InvoiceReader.ReadModel(target.IsUbl ? valid : cii.ToString(), target);
+            var exported = semantic.Model is { } snapshot ? InvoiceWriter.Export(snapshot, target) : null;
+            var reread = exported?.Xml is { } text ? InvoiceReader.ReadModel(text, target) : null;
+            var accepted = semantic.IsSuccess && reread?.Model == semantic.Model;
+            passed &= accepted;
+            outputs.Add(new { name = target.ToString(), passed = accepted, diagnostics = semantic.Diagnostics });
+        }
         var read = ZugferdXmlReader.Read(cii.ToString());
         var roundTrip = read.Invoice is { } model
             ? ZugferdXmlReader.Read(ZugferdXmlWriter.Serialize(model)) : null;
