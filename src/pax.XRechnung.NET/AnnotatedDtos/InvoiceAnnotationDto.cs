@@ -8,7 +8,7 @@ namespace pax.XRechnung.NET.AnnotatedDtos;
 /// <summary>
 /// Annotated Invoice DTO
 /// </summary>
-public class InvoiceAnnotationDto : IInvoiceBaseDto
+public class InvoiceAnnotationDto : InvoiceDetails, IInvoiceBaseDto
 {
     [Required]
     [ValidCode(CodeListType.UNTDID_5305_3)]
@@ -35,7 +35,6 @@ public class InvoiceAnnotationDto : IInvoiceBaseDto
     public PaymentAnnotationDto PaymentMeans { get; set; } = new PaymentAnnotationDto();
 
     public string PaymentTermsNote { get; set; } = string.Empty;
-    public double PayableAmount { get; set; }
     public List<InvoiceLineAnnotationDto> InvoiceLines { get; set; } = [];
 
     IPartyBaseDto IInvoiceBaseDto.SellerParty { get => SellerParty; set => SellerParty = (SellerAnnotationDto)value; }

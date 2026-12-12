@@ -9,16 +9,12 @@ namespace pax.XRechnung.NET.XmlModels;
 /// </summary>
 public class XmlVatBreakdown
 {
-    /// <summary>
-    /// Summe aller zu versteuernden Beträge, für die ein bestimmter Code der Umsatzsteuerkategorie und ein
-    /// bestimmter Umsatzsteuersatz gelten (falls ein kategoriespezifischer Umsatzsteuersatz gilt).
-    /// </summary>
+    /// <summary>VAT total in document currency (BT-110) or accounting currency (BT-111).</summary>
     [XmlElement("TaxAmount", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BG-116")]
+    [SpecificationId("BT-110")]
     public Amount TaxAmount { get; set; } = new();
-    /// <summary>
-    ///  Der für die betreffende Umsatzsteuerkategorie zu entrichtende Gesamtbetrag.
-    /// </summary>
+
+    /// <summary>VAT categories and rates for the document currency only.</summary>
     [XmlElement("TaxSubtotal", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
     [SpecificationId("BG-23")]
     public List<XmlTaxSubTotal> TaxSubTotal { get; set; } = [];

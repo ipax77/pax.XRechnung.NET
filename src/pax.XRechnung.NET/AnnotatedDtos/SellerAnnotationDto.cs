@@ -4,13 +4,11 @@ using System.ComponentModel.DataAnnotations;
 namespace pax.XRechnung.NET.AnnotatedDtos;
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
-public class SellerAnnotationDto : IPartyBaseDto
+public class SellerAnnotationDto : PartyDetails, IPartyBaseDto
 {
     public string? Website { get; set; }
     public string? LogoReferenceId { get; set; }
-    [Required]
     public string Name { get; set; } = string.Empty;
-    [Required]
     public string? StreetName { get; set; }
     [Required]
     public string City { get; set; } = string.Empty;
@@ -24,8 +22,6 @@ public class SellerAnnotationDto : IPartyBaseDto
     public string Email { get; set; } = string.Empty;
     [Required]
     public string RegistrationName { get; set; } = string.Empty;
-    [Required]
-    public string TaxId { get; set; } = string.Empty;
     public string? CompanyId { get; set; }
     public string BuyerReference { get; set; } = string.Empty;
 }

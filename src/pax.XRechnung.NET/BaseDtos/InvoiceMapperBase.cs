@@ -94,8 +94,12 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
     {
         ArgumentNullException.ThrowIfNull(xmlInvoice);
 
-        var xmlTaxCategory = xmlInvoice.TaxTotal.TaxSubTotal.FirstOrDefault()?.TaxCategory;
-        var tax = xmlTaxCategory?.Percent ?? DefaultTax;
+        if (xmlInvoice.PaymentInstructions.Count == 0)
+            throw new InvalidOperationException("Missing payment instructions (BG-16).");
+
+        var xmlTaxCategory = xmlInvoice.TaxTotals.FirstOrDefault(t => t.TaxAmount.CurrencyID == xmlInvoice.DocumentCurrencyCode)
+            ?.TaxSubTotal.FirstOrDefault()?.TaxCategory;
+        var tax = xmlTaxCategory?.Percent ?? 0m;
         var taxScheme = xmlTaxCategory?.TaxScheme.Id.Content ?? DefaultTaxScheme;
         var taxCategory = xmlTaxCategory?.Id.Content ??
             (tax == 0 ? DefaultSmallBusinessTaxCategory : DefaultTaxCategory);
@@ -119,10 +123,32 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             PaymentTermsNote = xmlInvoice.PaymentTerms?.Note ?? string.Empty,
             PayableAmount = (double)(xmlInvoice.LegalMonetaryTotal.PayableAmount?.Value ?? 0),
             InvoiceLines = xmlInvoice.InvoiceLines.Select(s => LineToDto(s)).ToList(),
-
         };
         invoice.BuyerParty.BuyerReference = xmlInvoice.BuyerReference;
-        invoice.PaymentMeans.PaymentMeansTypeCode = xmlInvoice.PaymentMeans.PaymentMeansTypeCode;
+        if (invoice is InvoiceDetails details)
+        {
+            details.AdditionalNotes = xmlInvoice.Notes.Skip(1).ToList();
+            details.AdditionalPaymentMeans = xmlInvoice.PaymentInstructions.Skip(1).ToList();
+            details.CustomizationId = xmlInvoice.CustomizationId;
+            details.ProfileId = xmlInvoice.ProfileId;
+            details.TaxCurrencyCode = xmlInvoice.TaxCurrencyCode;
+            details.TaxPointDate = xmlInvoice.TaxPointDate;
+            details.BuyerAccountingReference = xmlInvoice.BuyerAccountingReference;
+            details.InvoicePeriod = xmlInvoice.InvoicePeriod;
+            details.OrderReference = xmlInvoice.OrderReference;
+            details.BillingReferences = xmlInvoice.BillingReferences;
+            details.DespatchDocumentReference = xmlInvoice.DespatchDocumentReference;
+            details.ReceiptDocumentReference = xmlInvoice.ReceiptDocumentReference;
+            details.OriginatorDocumentReference = xmlInvoice.OriginatorDocumentReference;
+            details.ContractDocumentReference = xmlInvoice.ContractDocumentReference;
+            details.ProjectReference = xmlInvoice.ProjectReference;
+            details.PayeeParty = xmlInvoice.PayeeParty;
+            details.TaxRepresentativeParty = xmlInvoice.TaxRepresentativeParty;
+            details.Delivery = xmlInvoice.Delivery;
+            details.AllowanceCharges = xmlInvoice.AllowanceCharges;
+            details.TaxTotals = xmlInvoice.TaxTotals;
+            details.LegalMonetaryTotal = xmlInvoice.LegalMonetaryTotal.Copy();
+        }
         return invoice;
     }
     /// <summary>
@@ -134,25 +160,10 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        decimal taxRate = InvoiceMapperUtils.RoundAmount(dto.GlobalTax / 100.0);
-        decimal taxExclusiveAmount = InvoiceMapperUtils.RoundAmount(dto.InvoiceLines
-            .Sum(s => InvoiceMapperUtils
-                .RoundAmount(InvoiceMapperUtils.RoundAmount(s.Quantity)
-                    * InvoiceMapperUtils.RoundAmount(s.UnitPrice))));
-
-        decimal payableAmount = InvoiceMapperUtils.RoundAmount(taxExclusiveAmount + taxExclusiveAmount * taxRate);
-        bool isSmallBusiness = taxRate == 0; // keine Umsatzsteuer nach § 19 UStG
-        decimal taxAmount = isSmallBusiness ? 0 : InvoiceMapperUtils.RoundAmount(payableAmount - taxExclusiveAmount);
-
-        if (isSmallBusiness)
-        {
-            dto.GlobalTaxCategory = DefaultSmallBusinessTaxCategory;
-        }
-
-        if (string.IsNullOrEmpty(dto.PaymentMeans.PaymentMeansTypeCode))
-        {
-            dto.PaymentMeans.PaymentMeansTypeCode = DefaultPaymentMeansTypeCode;
-        }
+        var details = dto as InvoiceDetails;
+        bool smallBusiness = details?.LegalMonetaryTotal is null && dto.GlobalTax == 0
+            && dto.GlobalTaxCategory == DefaultTaxCategory;
+        var category = smallBusiness ? DefaultSmallBusinessTaxCategory : dto.GlobalTaxCategory;
 
         var xml = new XmlInvoice()
         {
@@ -160,7 +171,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             IssueDate = new DateOnly(dto.IssueDate.Year, dto.IssueDate.Month, dto.IssueDate.Day),
             DueDate = dto.DueDate == null || dto.DueDate == DateTime.MinValue ? null :
                 new DateOnly(dto.DueDate.Value.Year, dto.DueDate.Value.Month, dto.DueDate.Value.Day),
-            Note = dto.Note,
+            Note = InvoiceMapperUtils.GetNullableString(dto.Note),
             InvoiceTypeCode = dto.InvoiceTypeCode,
             DocumentCurrencyCode = dto.DocumentCurrencyCode,
             BuyerReference = dto.BuyerParty.BuyerReference,
@@ -172,64 +183,108 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             PaymentMeans = PaymentMeansMapper.ToXml(dto.PaymentMeans),
 
             PaymentTerms = string.IsNullOrEmpty(dto.PaymentTermsNote) ? null : new() { Note = dto.PaymentTermsNote },
-            TaxTotal = new()
-            {
-                TaxAmount = new()
-                {
-                    Value = taxAmount,
-                    CurrencyID = dto.DocumentCurrencyCode
-                },
-                TaxSubTotal =
-                [
-                    new()
-                    {
-                        TaxableAmount = new() { Value = taxExclusiveAmount,
-                            CurrencyID = dto.DocumentCurrencyCode },
-                        TaxAmount = new() { Value = taxAmount,
-                            CurrencyID = dto.DocumentCurrencyCode },
-                        TaxCategory = new()
-                        {
-                            Id = new() { Content = dto.GlobalTaxCategory },
-                            Percent = InvoiceMapperUtils.RoundAmount(dto.GlobalTax),
-                            TaxScheme = new() { Id = new() { Content = dto.GlobalTaxScheme } }
-                        }
-                    }
-                ]
-            },
-            LegalMonetaryTotal = new()
-            {
-                LineExtensionAmount = new()
-                {
-                    Value = taxExclusiveAmount,
-                    CurrencyID = dto.DocumentCurrencyCode
-                },
-                TaxExclusiveAmount = new()
-                {
-                    Value = taxExclusiveAmount,
-                    CurrencyID = dto.DocumentCurrencyCode
-                },
-                TaxInclusiveAmount = new() { Value = payableAmount, CurrencyID = dto.DocumentCurrencyCode },
-                PayableAmount = new() { Value = payableAmount, CurrencyID = dto.DocumentCurrencyCode },
-            },
-            InvoiceLines = dto.InvoiceLines
-                .Select(s =>
-                    LineToXml(s, dto.DocumentCurrencyCode, dto.GlobalTaxCategory, dto.GlobalTaxScheme, dto.GlobalTax))
-                .ToList(),
+            InvoiceLines = dto.InvoiceLines.Select(line =>
+                LineToXml(line, dto.DocumentCurrencyCode, category, dto.GlobalTaxScheme, dto.GlobalTax)).ToList(),
         };
 
-        if (isSmallBusiness)
-        {
-            if (xml.SellerParty.Party.PartyTaxScheme is null)
-            {
-                xml.SellerParty.Party.PartyTaxScheme = new();
-            }
-            xml.SellerParty.Party.PartyLegalEntity.CompanyLegalForm = smallBusinessText;
-            xml.TaxTotal.TaxSubTotal[0].TaxCategory.ExemptionReason = smallBusinessText;
-            xml.TaxTotal.TaxSubTotal[0].TaxCategory.Id.Content = "E";
+        if (string.IsNullOrEmpty(xml.PaymentMeans.PaymentMeansTypeCode))
+            xml.PaymentMeans.PaymentMeansTypeCode = DefaultPaymentMeansTypeCode;
 
+        if (details is not null)
+        {
+            xml.Notes.AddRange(details.AdditionalNotes);
+            xml.PaymentInstructions.AddRange(details.AdditionalPaymentMeans);
+            xml.CustomizationId = details.CustomizationId;
+            xml.ProfileId = details.ProfileId;
+            xml.TaxCurrencyCode = details.TaxCurrencyCode;
+            xml.TaxPointDate = details.TaxPointDate;
+            xml.BuyerAccountingReference = details.BuyerAccountingReference;
+            xml.InvoicePeriod = details.InvoicePeriod;
+            xml.OrderReference = details.OrderReference;
+            xml.BillingReferences = details.BillingReferences;
+            xml.DespatchDocumentReference = details.DespatchDocumentReference;
+            xml.ReceiptDocumentReference = details.ReceiptDocumentReference;
+            xml.OriginatorDocumentReference = details.OriginatorDocumentReference;
+            xml.ContractDocumentReference = details.ContractDocumentReference;
+            xml.ProjectReference = details.ProjectReference;
+            xml.PayeeParty = details.PayeeParty;
+            xml.TaxRepresentativeParty = details.TaxRepresentativeParty;
+            xml.Delivery = details.Delivery;
+            xml.AllowanceCharges = details.AllowanceCharges;
         }
 
+        // An imported invoice is a declaration, not a request for a new calculation.
+        // In particular, do not infer exemption from a zero rate or overwrite a paid balance.
+        if (details?.LegalMonetaryTotal is { } declared)
+        {
+            if (declared.PayableAmount.CurrencyID != xml.DocumentCurrencyCode ||
+                declared.LineExtensionAmount.Value != xml.InvoiceLines.Sum(line => line.LineExtensionAmount.Value) ||
+                declared.PayableAmount.Value != declared.TaxInclusiveAmount.Value - (declared.PrepaidAmount?.Value ?? 0m)
+                    + (declared.PayableRoundingAmount?.Value ?? 0m))
+            {
+                throw new InvalidOperationException(
+                    "Declared totals disagree with the currency, net lines or balance. Update the monetary and VAT totals before export.");
+            }
+            xml.LegalMonetaryTotal = declared.Copy();
+            xml.TaxTotals = details.TaxTotals;
+        }
+        else
+        {
+            if (details?.TaxTotals.Count > 0)
+                throw new InvalidOperationException("Supply LegalMonetaryTotal with declared TaxTotals.");
+            CalculateTotals(xml, smallBusiness);
+        }
         return xml;
+    }
+
+    private static void CalculateTotals(XmlInvoice xml, bool smallBusiness)
+    {
+        Amount Money(decimal value) => new() { Value = value, CurrencyID = xml.DocumentCurrencyCode };
+
+        var lines = xml.InvoiceLines.Select(line =>
+            (Category: line.Item.ClassifiedTaxCategory, Net: line.LineExtensionAmount.Value));
+        var adjustments = xml.AllowanceCharges.Select(adjustment =>
+            (Category: adjustment.TaxCategory ?? throw new InvalidOperationException("Document adjustments require a VAT category."),
+             Net: adjustment.ChargeIndicator ? adjustment.AllowanceAmount.Value : -adjustment.AllowanceAmount.Value));
+        var breakdown = new XmlVatBreakdown();
+        foreach (var group in lines.Concat(adjustments).GroupBy(entry =>
+            (Id: entry.Category.Id.Content, entry.Category.Percent, Scheme: entry.Category.TaxScheme.Id.Content)))
+        {
+            var basis = group.Sum(entry => entry.Net);
+            var rate = group.Key.Percent ?? 0m;
+            breakdown.TaxSubTotal.Add(new()
+            {
+                TaxableAmount = Money(basis),
+                TaxAmount = Money(InvoiceMapperUtils.RoundAmount(basis * rate / 100m)),
+                TaxCategory = new()
+                {
+                    Id = new() { Content = group.Key.Id },
+                    Percent = rate,
+                    TaxScheme = new() { Id = new() { Content = group.Key.Scheme } },
+                    ExemptionReason = smallBusiness && group.Key.Id == "E" ? smallBusinessText : null
+                }
+            });
+        }
+
+        if (smallBusiness)
+            xml.SellerParty.Party.PartyLegalEntity.CompanyLegalForm ??= smallBusinessText;
+
+        var lineTotal = xml.InvoiceLines.Sum(line => line.LineExtensionAmount.Value);
+        var allowances = xml.AllowanceCharges.Where(a => !a.ChargeIndicator).Sum(a => a.AllowanceAmount.Value);
+        var charges = xml.AllowanceCharges.Where(a => a.ChargeIndicator).Sum(a => a.AllowanceAmount.Value);
+        var net = lineTotal - allowances + charges;
+        breakdown.TaxAmount = Money(breakdown.TaxSubTotal.Sum(t => t.TaxAmount.Value));
+        xml.TaxTotal = breakdown;
+        var gross = net + breakdown.TaxAmount.Value;
+        xml.LegalMonetaryTotal = new()
+        {
+            LineExtensionAmount = Money(lineTotal),
+            SumOfAllowancesOnDocumentLevel = allowances == 0 ? null : Money(allowances),
+            ChargeTotalAmount = charges == 0 ? null : Money(charges),
+            TaxExclusiveAmount = Money(net),
+            TaxInclusiveAmount = Money(gross),
+            PayableAmount = Money(gross)
+        };
     }
 
     /// <summary>

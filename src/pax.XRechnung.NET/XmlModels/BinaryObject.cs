@@ -12,7 +12,7 @@ public class BinaryObject
     /// Der Inhalt der Datei im Binärformat (erforderlich).
     /// </summary>
     [XmlElement(Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    public EmbeddedDocumentBinaryObject EmbeddedDocumentBinaryObject { get; set; } = new();
+    public EmbeddedDocumentBinaryObject? EmbeddedDocumentBinaryObject { get; set; }
     /// <summary>
     /// External Reference
     /// </summary>

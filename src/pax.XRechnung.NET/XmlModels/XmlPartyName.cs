@@ -1,6 +1,5 @@
 namespace pax.XRechnung.NET.XmlModels;
 
-using pax.XRechnung.NET.Attributes;
 using System.Xml.Serialization;
 
 /// <summary>
@@ -9,9 +8,8 @@ using System.Xml.Serialization;
 public class XmlPartyName
 {
     /// <summary>
-    /// Der vollständige Name des Käufers/Verkäufers (erforderlich).
+    /// Trading name of a seller or buyer, or name of a payee, representative or recipient.
     /// </summary>
     [XmlElement("Name", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BT-44")]
     public string Name { get; set; } = string.Empty;
 }

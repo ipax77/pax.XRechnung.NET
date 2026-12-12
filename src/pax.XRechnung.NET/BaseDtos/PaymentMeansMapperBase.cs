@@ -8,30 +8,43 @@ namespace pax.XRechnung.NET.BaseDtos;
 public abstract class PaymentMeansMapperBase<T> where T : IPaymentMeansBaseDto, new()
 {
     /// <summary>
-    /// Map XmlParty to IPartyBaseDto
+    /// Read payment instructions.
     /// </summary>
     public virtual T FromXml(XmlPaymentMeans xmlPayment)
     {
         ArgumentNullException.ThrowIfNull(xmlPayment);
         var dto = new T
         {
+            PaymentMeansTypeCode = xmlPayment.PaymentMeansTypeCode,
             Iban = xmlPayment.PayeeFinancialAccount?.Id.Content ?? string.Empty,
             Bic = xmlPayment.PayeeFinancialAccount?.FinancialInstitutionBranch?.Id?.Content ?? string.Empty,
             Name = xmlPayment.PayeeFinancialAccount?.Name ?? string.Empty,
         };
+        if (dto is PaymentDetails details)
+        {
+            details.PaymentMeansText = xmlPayment.PaymentMeansText;
+            details.PaymentId = xmlPayment.PaymentId;
+            details.PaymentCardInformation = xmlPayment.PaymentCardInformation;
+            details.PaymentMandate = xmlPayment.PaymentMandate;
+        }
         return dto;
     }
 
     /// <summary>
-    /// Map IPartyBaseDto to XmlParty
+    /// Write payment instructions.
     /// </summary>
     public virtual XmlPaymentMeans ToXml(IPaymentMeansBaseDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
+        var details = dto as PaymentDetails;
         return new()
         {
             PaymentMeansTypeCode = dto.PaymentMeansTypeCode,
-            PayeeFinancialAccount = new()
+            PaymentMeansText = details?.PaymentMeansText,
+            PaymentId = details?.PaymentId,
+            PaymentCardInformation = details?.PaymentCardInformation,
+            PaymentMandate = details?.PaymentMandate,
+            PayeeFinancialAccount = string.IsNullOrWhiteSpace(dto.Iban) ? null : new()
             {
                 Id = new() { Content = dto.Iban },
                 Name = InvoiceMapperUtils.GetNullableString(dto.Name),

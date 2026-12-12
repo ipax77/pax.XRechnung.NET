@@ -30,7 +30,7 @@ public interface IDocumentReferenceBaseDto
 /// <summary>
 /// Additional Document Reference
 /// </summary>
-public class DocumentReferenceBaseDto : IDocumentReferenceBaseDto
+public class DocumentReferenceBaseDto : DocumentReferenceDetails, IDocumentReferenceBaseDto
 {
     /// <summary>
     /// Id

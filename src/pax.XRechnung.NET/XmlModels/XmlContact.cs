@@ -1,4 +1,4 @@
-﻿namespace pax.XRechnung.NET.XmlModels;
+namespace pax.XRechnung.NET.XmlModels;
 
 using pax.XRechnung.NET.Attributes;
 using System.Xml.Serialization;
@@ -12,7 +12,6 @@ public class XmlContact
     /// Eine Kennung des Kontakts
     /// </summary>
     [XmlElement("ID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BT-122")]
     public Identifier? Id { get; set; }
     /// <summary>
     /// Angaben zu Ansprechpartner oder Kontaktstelle (wie z. B. Name einer Person, Abteilungs- oder Bürobezeichnung)
@@ -31,5 +30,5 @@ public class XmlContact
     /// </summary>
     [XmlElement("ElectronicMail", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-43")]
-    public string? Email { get; set; } = string.Empty;
+    public string? Email { get; set; }
 }

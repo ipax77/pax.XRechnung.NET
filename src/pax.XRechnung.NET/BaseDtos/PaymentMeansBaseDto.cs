@@ -16,7 +16,7 @@ public interface IPaymentMeansBaseDto
 /// <summary>
 /// IBAN and BIC info
 /// </summary>
-public partial class PaymentMeansBaseDto : IPaymentMeansBaseDto
+public partial class PaymentMeansBaseDto : PaymentDetails, IPaymentMeansBaseDto
 {
     /// <summary>
     /// Iban

@@ -18,5 +18,5 @@ public class Quantity
     /// Maßeinheit
     /// </summary>
     [XmlAttribute("unitCode")]
-    public string UnitCode { get; set; } = string.Empty;
+    public string? UnitCode { get; set; }
 }

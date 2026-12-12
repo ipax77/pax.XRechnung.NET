@@ -14,7 +14,6 @@ public class XmlPartyTaxScheme
     ///  oder die USt-Befreiung des Rechnungsstellers einzutragen.)
     /// </summary>
     [XmlElement("RegistrationName", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BT-32")]
     public string? RegistrationName { get; set; }
     /// <summary>
     ///  Die Umsatzsteuer-Identifikationsnummer des Verkäufers. Verfügt der Verkäufer über eine solche, ist sie hier 
@@ -22,7 +21,15 @@ public class XmlPartyTaxScheme
     /// </summary>
     [SpecificationId("BT-31")]
     [XmlElement("CompanyID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    public string CompanyId { get; set; } = string.Empty;
+    public Identifier CompanyIdentifier { get; set; } = new();
+
+    /// <summary>Value of the tax registration number.</summary>
+    [XmlIgnore]
+    public string CompanyId
+    {
+        get => CompanyIdentifier.Content;
+        set => CompanyIdentifier.Content = value;
+    }
     /// <summary>
     /// TaxScheme
     /// </summary>
