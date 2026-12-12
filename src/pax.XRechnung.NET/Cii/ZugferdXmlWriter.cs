@@ -7,7 +7,7 @@ using static pax.XRechnung.NET.CiiNames;
 
 namespace pax.XRechnung.NET;
 
-/// <summary>Writes ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 CII from a declared invoice.</summary>
+/// <summary>Writes EN16931 CII from a declared invoice. The default release is ZUGFeRD 2.3.3.</summary>
 public static partial class ZugferdXmlWriter
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);
@@ -16,7 +16,7 @@ public static partial class ZugferdXmlWriter
     public static string Serialize(XmlModels.XmlInvoice invoice) => Utf8.GetString(SerializeUtf8(invoice));
 
     /// <summary>Serializes deterministic UTF-8 bytes without a BOM. Unsupported conversions throw NotSupportedException.</summary>
-    public static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice) => SerializeUtf8(invoice, Guideline);
+    public static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice) => SerializeUtf8(invoice, InvoiceTargets.Zugferd.V233.En16931);
 
     /// <summary>Write a calculated Comfort invoice without a UBL intermediate.</summary>
     public static byte[] SerializeModelUtf8(InvoiceModel invoice) =>
@@ -30,35 +30,36 @@ public static partial class ZugferdXmlWriter
             throw new ArgumentException("Select a ZUGFeRD EN16931 release.", nameof(target));
         var issues = InvoiceMetadata.For(target).Check(invoice);
         if (issues.Count > 0) throw new NotSupportedException(issues[0].Message);
-        return WriteChecked(invoice, target.SpecificationId);
+        return WriteChecked(invoice, target);
     }
 
-    internal static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice, string guideline)
+    internal static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice, InvoiceTarget target)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var model = UblMapper.FromXml(invoice);
-        var issues = CheckConversion(model, guideline == Extended);
+        var issues = CheckConversion(model, target.Format == InvoiceFormat.ZugferdExtended);
         if (issues.Count > 0)
             throw new NotSupportedException(string.Join(Environment.NewLine, issues.Select(d => $"{d.Path}: {d.Message}")));
-        return WriteChecked(model, guideline);
+        return WriteChecked(model, target);
     }
 
     // The target or the legacy entry point has already checked conversion eligibility.
-    internal static byte[] WriteChecked(InvoiceModel invoice, string guideline)
+    internal static byte[] WriteChecked(InvoiceModel invoice, InvoiceTarget target)
     {
-        var xml = new CiiInvoiceXml(new XElement(Rsm + "CrossIndustryInvoice",
+        var root = new XElement(Rsm + "CrossIndustryInvoice",
             new XAttribute(XNamespace.Xmlns + "rsm", Rsm.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "ram", Ram.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "udt", Udt.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "qdt", Qdt.NamespaceName),
             new XElement(Rsm + "ExchangedDocumentContext",
                 Container("BusinessProcessSpecifiedDocumentContextParameter", Optional("ID", invoice.BusinessProcessId)),
-                Element("GuidelineSpecifiedDocumentContextParameter", Element("ID", guideline))),
+                Element("GuidelineSpecifiedDocumentContextParameter", Element("ID", target.SpecificationId))),
             new XElement(Rsm + "ExchangedDocument",
                 Id("ID", invoice.Id), Element("TypeCode", invoice.InvoiceTypeCode),
                 Date("IssueDateTime", invoice.IssueDate), invoice.Notes.Select(Note)),
             new XElement(Rsm + "SupplyChainTradeTransaction",
-                invoice.Lines.Select(Line), Agreement(invoice), Delivery(invoice), Settlement(invoice))));
+                invoice.Lines.Select(Line), Agreement(invoice), Delivery(invoice, target.Is26), Settlement(invoice)));
+        var xml = new CiiInvoiceXml(root, target.Is26);
 
         using var stream = new MemoryStream();
         using (var writer = XmlWriter.Create(stream, new XmlWriterSettings
@@ -126,17 +127,18 @@ public static partial class ZugferdXmlWriter
         Optional("CityName", address.City), Element("CountryID", address.Country.IdentificationCode),
         Optional("CountrySubDivisionName", address.CountrySubentity));
 
-    private static XElement Delivery(InvoiceModel invoice)
+    private static XElement? Delivery(InvoiceModel invoice, bool optional)
     {
         var delivery = invoice.Delivery;
         var location = delivery?.DeliveryLocation;
-        return Element("ApplicableHeaderTradeDelivery",
+        var element = Element("ApplicableHeaderTradeDelivery",
             Container("ShipToTradeParty", Id(location?.Id?.SchemeIdentifier is null ? "ID" : "GlobalID", location?.Id),
                 Optional("Name", delivery?.DeliveryParty?.PartyName.Name),
                 location?.Address is { } address ? Address(address) : null),
             Container("ActualDeliverySupplyChainEvent", Date("OccurrenceDateTime", delivery?.ActualDeliveryDate)),
             Container("DespatchAdviceReferencedDocument", Id("IssuerAssignedID", invoice.DespatchDocumentReference?.Id)),
             Container("ReceivingAdviceReferencedDocument", Id("IssuerAssignedID", invoice.ReceiptDocumentReference?.Id)));
+        return optional && !element.HasElements ? null : element;
     }
 
     private static XElement Line(InvoiceLine line)

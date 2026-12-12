@@ -25,6 +25,8 @@ else
 
 With no explicit source, a shared ZUGFeRD identifier returns `INV-AMBIGUOUS` and `Candidates`. Select a release from the sender's agreement or other external context. A successful validation against one release does not establish which release produced the XML. Keep original bytes if exact reproduction matters.
 
+ZUGFeRD 2.6 accepts an absent `ram:ApplicableHeaderTradeDelivery` and omits it on export when there are no delivery details, despatch references or receipt references. ZUGFeRD 2.3.3 and XRechnung 3.0.2 CII require the element even when it is empty.
+
 Use `InvoiceReader.ValidateTarget(xml, target)` to check XML without mapping. A valid document may contain unsupported groups. Inspect `Validation` separately from `Diagnostics`. UBL imports retain declared amounts and report reconciliation differences as warnings. CII conversion retains strict reconciliation. All exports through `InvoiceWriter.Export` validate the exact serialized XML before returning it.
 
 ## Create and edit

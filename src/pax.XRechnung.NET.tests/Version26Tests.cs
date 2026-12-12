@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Xml.Linq;
 
 namespace pax.XRechnung.NET.tests;
 
@@ -32,17 +33,41 @@ public sealed class Version26Tests
     }
 
     [TestMethod]
+    [DataRow("BASIC_Einfach.xml")]
+    [DataRow("E05_01_Einfach.xml")]
+    [DataRow("X10_01_Kleinunternehmer_ohneUStId.xml")]
+    public void EmptyDeliveryIsAcceptedAndOmittedOnReexport(string name)
+    {
+        var target = Target(name);
+        var xml = XElement.Parse(Fixture(name));
+        var delivery = xml.GetNamespaceOfPrefix("ram")! + "ApplicableHeaderTradeDelivery";
+        xml.Descendants(delivery).Single().RemoveNodes();
+        var read = InvoiceReader.ReadModel(xml.ToString(), target);
+        Assert.IsNotNull(read.Model, string.Join("\n", read.Diagnostics));
+        Assert.IsNull(read.Model.Delivery);
+        if (target == InvoiceTargets.Zugferd.V26.En16931)
+            Assert.IsTrue(read.Diagnostics.Any(d => d.RuleId == "PEPPOL-EN16931-R008" && d.Severity == "warning"));
+
+        var result = InvoiceWriter.Export(read.Model, target);
+        Assert.IsNotNull(result.Xml, string.Join("\n", result.Diagnostics));
+        Assert.IsEmpty(XElement.Parse(result.Xml).Descendants(delivery));
+        Assert.AreEqual(read.Model, InvoiceReader.ReadModel(result.Xml, target).Model);
+    }
+
+    private static InvoiceTarget Target(string name) => name[0] switch
+    {
+        'B' => InvoiceTargets.Zugferd.V26.Basic,
+        'E' => InvoiceTargets.Zugferd.V26.En16931,
+        _ => InvoiceTargets.Zugferd.V26.Extended
+    };
+
+    [TestMethod]
     [DynamicData(nameof(Examples))]
     public void OfficialExamples(string name, string hash)
     {
         using var stream = typeof(Version26Tests).Assembly.GetManifestResourceStream("v26/" + name)!;
         Assert.AreEqual(hash, Convert.ToHexStringLower(SHA256.HashData(stream)), name);
-        var target = name[0] switch
-        {
-            'B' => InvoiceTargets.Zugferd.V26.Basic,
-            'E' => InvoiceTargets.Zugferd.V26.En16931,
-            _ => InvoiceTargets.Zugferd.V26.Extended
-        };
+        var target = Target(name);
         var read = InvoiceReader.ReadModel(Fixture(name), target);
         Assert.IsTrue(read.Validation?.IsValid, string.Join("\n", read.Diagnostics));
         if (name[0] == 'X' && name[..6] is not ("X10_01" or "X13_01"))

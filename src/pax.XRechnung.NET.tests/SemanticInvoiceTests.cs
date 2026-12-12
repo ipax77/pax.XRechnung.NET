@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
+using System.Xml.Linq;
 using pax.XRechnung.NET.AnnotatedDtos;
 using pax.XRechnung.NET.Invoicing;
 using pax.XRechnung.NET.Semantics;
@@ -92,6 +94,48 @@ public sealed class SemanticInvoiceTests
         foreach (var target in new[] { InvoiceTargets.XRechnung.V302.Ubl, InvoiceTargets.XRechnung.V302.Cii,
             InvoiceTargets.Zugferd.V233.En16931, InvoiceTargets.Zugferd.V26.En16931 })
             Assert.AreEqual(model.Totals, RoundTrip(model, target).Totals);
+    }
+
+    [TestMethod]
+    public void EmptyHeaderDeliveryIsOptionalOnlyInZugferd26()
+    {
+        var model = Build(Draft());
+        var target = InvoiceTargets.Zugferd.V26.En16931;
+        var result = InvoiceWriter.Export(model, target);
+        Assert.IsNotNull(result.Xml, string.Join("\n", result.Diagnostics));
+        Assert.DoesNotContain("ApplicableHeaderTradeDelivery", result.Xml);
+        Assert.IsFalse(result.Diagnostics.Any(d => d.RuleId == "PEPPOL-EN16931-R008"));
+        Assert.AreEqual(result.Xml, Encoding.UTF8.GetString(ZugferdXmlWriter.SerializeModelUtf8(model, target)));
+
+        var read = InvoiceReader.ReadModel(result.Xml, target);
+        Assert.IsNotNull(read.Model, string.Join("\n", read.Diagnostics));
+        Assert.IsNull(read.Model.Delivery);
+        Assert.IsFalse(InvoiceReader.ReadModel(result.Xml, InvoiceTargets.Zugferd.V233.En16931).IsSuccess);
+
+        foreach (var required in new[] { InvoiceTargets.Zugferd.V233.En16931, InvoiceTargets.XRechnung.V302.Cii })
+        {
+            var legacy = InvoiceWriter.Export(model, required);
+            Assert.IsNotNull(legacy.Xml, string.Join("\n", legacy.Diagnostics));
+            Assert.Contains("ApplicableHeaderTradeDelivery", legacy.Xml);
+            Assert.IsTrue(InvoiceReader.ReadModel(legacy.Xml, required).IsSuccess);
+        }
+    }
+
+    [TestMethod]
+    public void Zugferd26KeepsDeliveryReferencesWithoutDeliveryDateOrParty()
+    {
+        var target = InvoiceTargets.Zugferd.V26.En16931;
+        var xml = XElement.Parse(Version26Tests.Fixture("E05_01_Einfach.xml"));
+        var ram = xml.GetNamespaceOfPrefix("ram")!;
+        xml.Descendants(ram + "ApplicableHeaderTradeDelivery").Single().ReplaceNodes(
+            new XElement(ram + "DespatchAdviceReferencedDocument", new XElement(ram + "IssuerAssignedID", "D1")),
+            new XElement(ram + "ReceivingAdviceReferencedDocument", new XElement(ram + "IssuerAssignedID", "R1")));
+        var read = InvoiceReader.ReadModel(xml.ToString(), target);
+        Assert.IsNotNull(read.Model, string.Join("\n", read.Diagnostics));
+        Assert.IsNull(read.Model.Delivery);
+        var again = RoundTrip(read.Model, target);
+        Assert.AreEqual("D1", again.DespatchDocumentReference?.Id.Content);
+        Assert.AreEqual("R1", again.ReceiptDocumentReference?.Id.Content);
     }
 
     [TestMethod]

@@ -151,7 +151,7 @@ public static partial class InvoiceWriter
                 xml = XmlInvoiceWriter.SerializeUbl(document);
             }
             else
-                xml = System.Text.Encoding.UTF8.GetString(ZugferdXmlWriter.WriteChecked(invoice, target.SpecificationId));
+                xml = System.Text.Encoding.UTF8.GetString(ZugferdXmlWriter.WriteChecked(invoice, target));
             var validation = InvoiceReader.ValidateTarget(xml, target);
             return new(target, validation.IsValid ? xml : null, Findings.Xml(validation));
         }

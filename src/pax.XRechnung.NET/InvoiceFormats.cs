@@ -150,15 +150,15 @@ public static partial class InvoiceWriter
         }
         else
         {
-            var guideline = format switch
+            var target = format switch
             {
-                InvoiceFormat.XRechnungCii => InvoiceLocalValidator.CustomizationId,
-                InvoiceFormat.ZugferdEn16931 => CiiNames.Guideline,
-                InvoiceFormat.ZugferdBasic => CiiNames.Basic,
-                InvoiceFormat.ZugferdExtended => CiiNames.Extended,
+                InvoiceFormat.XRechnungCii => InvoiceTargets.XRechnung.V302.Cii,
+                InvoiceFormat.ZugferdEn16931 => InvoiceTargets.Zugferd.V233.En16931,
+                InvoiceFormat.ZugferdBasic => InvoiceTargets.Zugferd.V233.Basic,
+                InvoiceFormat.ZugferdExtended => InvoiceTargets.Zugferd.V233.Extended,
                 _ => throw new ArgumentOutOfRangeException(nameof(format))
             };
-            xml = Encoding.UTF8.GetString(ZugferdXmlWriter.SerializeUtf8(invoice, guideline));
+            xml = Encoding.UTF8.GetString(ZugferdXmlWriter.SerializeUtf8(invoice, target));
         }
         var result = InvoiceReader.Validate(xml, format);
         if (!result.IsValid)

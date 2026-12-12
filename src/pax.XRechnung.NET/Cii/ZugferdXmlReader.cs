@@ -28,7 +28,7 @@ public static class ZugferdXmlReader
         try
         {
             using var reader = new XmlNodeReader(document);
-            var xml = new CiiInvoiceXml(XElement.Load(reader));
+            var xml = new CiiInvoiceXml(XElement.Load(reader), v26);
             var mapper = new CiiReader(v26);
             var invoice = mapper.Map(xml);
             var diagnostics = mapper.Unmapped(xml.Root)
@@ -140,9 +140,9 @@ internal sealed partial class CiiReader(bool v26)
             Buyer = Party(Required(agreement, Ram + "BuyerTradeParty")),
             PayeeParty = payee,
             TaxRepresentativeParty = agreement.Element(Ram + "SellerTaxRepresentativeTradeParty") is { } rep ? Representative(rep) : null,
-            Delivery = Delivery(delivery),
-            DespatchDocumentReference = Reference(delivery.Element(Ram + "DespatchAdviceReferencedDocument")),
-            ReceiptDocumentReference = Reference(delivery.Element(Ram + "ReceivingAdviceReferencedDocument")),
+            Delivery = delivery is null ? null : Delivery(delivery),
+            DespatchDocumentReference = Reference(delivery?.Element(Ram + "DespatchAdviceReferencedDocument")),
+            ReceiptDocumentReference = Reference(delivery?.Element(Ram + "ReceivingAdviceReferencedDocument")),
             OriginatorDocumentReference = Reference(tender),
             AdvancePayments = settlement.Elements(Ram + "SpecifiedAdvancePayment").Select(a => new AdvancePayment
             {

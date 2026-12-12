@@ -11,17 +11,18 @@ internal sealed class CiiInvoiceXml
     internal XElement Header { get; }
     internal XElement Transaction { get; }
     internal XElement Agreement { get; }
-    internal XElement Delivery { get; }
+    internal XElement? Delivery { get; }
     internal XElement Settlement { get; }
 
-    internal CiiInvoiceXml(XElement root)
+    internal CiiInvoiceXml(XElement root, bool v26)
     {
         Root = root;
         Context = Required(root, Rsm + "ExchangedDocumentContext");
         Header = Required(root, Rsm + "ExchangedDocument");
         Transaction = Required(root, Rsm + "SupplyChainTradeTransaction");
         Agreement = Required(Transaction, Ram + "ApplicableHeaderTradeAgreement");
-        Delivery = Required(Transaction, Ram + "ApplicableHeaderTradeDelivery");
+        var delivery = Ram + "ApplicableHeaderTradeDelivery";
+        Delivery = v26 ? Transaction.Element(delivery) : Required(Transaction, delivery);
         Settlement = Required(Transaction, Ram + "ApplicableHeaderTradeSettlement");
     }
 
