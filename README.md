@@ -27,12 +27,24 @@ The [local stdio MCP host](tools/Invoice.McpProbe/README.md) exposes
 retrievable XML, PDF, snapshot, and report resources. MCP dependencies live in a
 separate executable project. See its [verification results](tools/Invoice.McpProbe/RESULTS.md).
 
-### Invoice MCP CLI tool (local preview)
+### Invoice MCP CLI tool (preview)
 
-`pax.XRechnung.Mcp` is also packaged as the framework-dependent .NET tool
-`pax-invoice-mcp`, version **0.1.0-preview.1**. This preview is being tested
-locally and has **not been published to NuGet.org**. It runs the existing stdio
-MCP server; it does not add a separate invoice-generation command-line API.
+The [pax.XRechnung.Mcp package on NuGet](https://www.nuget.org/packages/pax.XRechnung.Mcp)
+installs the `pax-invoice-mcp` stdio server. Each tool version bundles its own
+invoice library. **0.1.0-preview.2** includes `pax.XRechnung.NET` **0.4.0** and
+adds UBL validation for positive balances without payment terms or a due date,
+symbol-only delivery postcodes, and invalid email endpoints. The MCP tool
+schemas are unchanged.
+
+Use the .NET 10 SDK or newer to install the latest published preview from
+NuGet.org. For an existing installation, replace `install` with `update`
+and use the original tool directory.
+
+```sh
+dotnet tool install pax.XRechnung.Mcp --prerelease --tool-path ./artifacts/invoice-tools
+```
+
+#### Build and verify a local preview
 
 Install the .NET 10 SDK (or a newer SDK plus the .NET 10 runtime), Python 3,
 and build the local package from this checkout:
@@ -51,7 +63,7 @@ a public release should be rebuilt from a clean, committed revision.
 To try that package with `dnx` (use an absolute output path):
 
 ```sh
-dnx pax.XRechnung.Mcp@0.1.0-preview.1 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices --questpdf-license Community
+dnx pax.XRechnung.Mcp@0.1.0-preview.2 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices --questpdf-license Community
 ```
 
 On Windows, use a Windows absolute output path. `dotnet dnx` is an equivalent
@@ -64,10 +76,12 @@ The generated NuGet configuration uses only the local feed.
 For an installed executable, choose a new tool directory:
 
 ```sh
-dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.1 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
+dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.2 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
 ./artifacts/invoice-tools/pax-invoice-mcp --help
 ./artifacts/invoice-tools/pax-invoice-mcp --version
 ```
+
+#### Run the installed server
 
 Use `pax-invoice-mcp.exe` on Windows. The installed tool needs the .NET 10 runtime
 but no SDK or package download to run. Retain the whole installation directory,
@@ -95,8 +109,7 @@ inputs, output artifacts, validation limits, and probe details.
 
 The tool package references the repository's existing [GPL-3.0 LICENSE](LICENSE)
 and carries third-party notices. This does not change the existing library
-package license declarations. Publishing, merging `agentpoc` into `main`, and
-switching Metamensch to the package are separate follow-up steps.
+package license declarations.
 
 ### Library installation
 

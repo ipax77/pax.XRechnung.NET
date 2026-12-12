@@ -9,7 +9,8 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>pax-invoice-mcp</ToolCommandName>
     <PackageId>pax.XRechnung.Mcp</PackageId>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.1.0-preview.2</Version>
+    <PackageReleaseNotes>Bundles pax.XRechnung.NET 0.4.0. UBL validation now checks payment terms or a due date for positive balances, delivery postcodes made up of symbols, and invalid EM email endpoints. MCP tool schemas are unchanged.</PackageReleaseNotes>
     <SelfContained>false</SelfContained>
     <PublishTrimmed>false</PublishTrimmed>
     <PublishAot>false</PublishAot>

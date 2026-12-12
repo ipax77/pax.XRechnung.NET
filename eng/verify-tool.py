@@ -15,6 +15,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "src/pax.XRechnung.Mcp/pax.XRechnung.Mcp.csproj"
+CORE_PROJECT = ROOT / "src/pax.XRechnung.NET/pax.XRechnung.NET.csproj"
 PACKAGE = "pax.XRechnung.Mcp"
 COMMAND = "pax-invoice-mcp"
 DOTNET = shutil.which("dotnet")
@@ -82,6 +83,10 @@ def inspect_package(path, version, commit):
         required.update(prefix + name + ".dll" for name in
                         (PACKAGE, "pax.XRechnung.NET", "pax.XRechnung.CII", "pax.XRechnung.Pdf", "QuestPDF", "SaxonCS-HE"))
         require(required <= names, f"Missing package entries: {required - names}")
+        core_version = ET.parse(CORE_PROJECT).findtext("PropertyGroup/Version")
+        dependencies = json.loads(archive.read(prefix + PACKAGE + ".deps.json"))
+        require(f"pax.XRechnung.NET/{core_version}" in dependencies["libraries"],
+                f"Expected bundled pax.XRechnung.NET {core_version} in the tool dependency manifest")
         settings = ET.fromstring(archive.read(prefix + "DotnetToolSettings.xml"))
         require(settings.find("Commands/Command").get("Name") == COMMAND, "Wrong tool command")
         runtime = json.loads(archive.read(prefix + "pax.XRechnung.Mcp.runtimeconfig.json"))["runtimeOptions"]

@@ -9,6 +9,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using pax.XRechnung.CII;
+using pax.XRechnung.NET;
 using pax.XRechnung.NET.tests;
 
 namespace pax.XRechnung.Mcp.tests;
@@ -18,14 +19,8 @@ public sealed class StdioInvoiceIntegrationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    [TestMethod]
-    public async Task Official_client_generates_validates_and_reads_artifacts_over_stdio()
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-        var token = timeout.Token;
-        var directory = McpTestSupport.CreateOutputDirectory("stdio");
-        var errors = new ConcurrentQueue<string>();
-        var transport = new StdioClientTransport(new StdioClientTransportOptions
+    private static StdioClientTransport CreateTransport(string directory, Action<string> onError) =>
+        new(new StdioClientTransportOptions
         {
             Command = "dotnet",
             Arguments = [McpTestSupport.HostAssembly(), "--output-directory", directory,
@@ -33,8 +28,60 @@ public sealed class StdioInvoiceIntegrationTests
             Name = "invoice-integration-test",
             WorkingDirectory = McpTestSupport.RepositoryRoot(),
             ShutdownTimeout = TimeSpan.FromSeconds(10),
-            StandardErrorLines = errors.Enqueue
+            StandardErrorLines = onError
         });
+
+    [TestMethod]
+    public async Task Validate_invoice_reports_ubl_payment_postcode_and_endpoint_errors_over_stdio()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var token = timeout.Token;
+        var transport = CreateTransport(McpTestSupport.CreateOutputDirectory("ubl-validation"), line => TestContext.WriteLine(line));
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: token);
+        var invoice = XDocument.Load(Path.Combine(McpTestSupport.RepositoryRoot(), "src", "pax.XRechnung.NET.tests",
+            "Resources", "standard", "02.01a-INVOICE_ubl.xml"));
+        await AssertValidates(client, invoice.ToString(), "UBL", token);
+        XNamespace cac = XmlInvoiceWriter.CommonAggregateComponents;
+        XNamespace cbc = XmlInvoiceWriter.CommonBasicComponents;
+
+        var missingTerms = new XDocument(invoice);
+        missingTerms.Root!.Element(cbc + "DueDate")!.Remove();
+        missingTerms.Root.Element(cac + "PaymentTerms")!.Remove();
+        await AssertFinding(missingTerms, "BR-CO-25", "/ubl:Invoice");
+
+        var delivery = new XDocument(invoice);
+        delivery.Descendants(cac + "DeliveryLocation").Descendants(cbc + "PostalZone").Single().Value = "???";
+        await AssertFinding(delivery, "BR-DE-12", "/ubl:Invoice/cac:Delivery/cac:DeliveryLocation/cac:Address/cbc:PostalZone");
+
+        foreach (var party in new[] { "AccountingSupplierParty", "AccountingCustomerParty" })
+        {
+            var invalidEmail = new XDocument(invoice);
+            invalidEmail.Descendants(cac + party).Descendants(cbc + "EndpointID").Single().Value = "Example GmbH";
+            await AssertFinding(invalidEmail, "INV-EMAIL", $"/ubl:Invoice/cac:{party}/cac:Party/cbc:EndpointID");
+        }
+
+        async Task AssertFinding(XDocument xml, string code, string path)
+        {
+            var result = await Validate(client, xml.ToString(), token);
+            var data = Data(result);
+            Assert.IsTrue(result.IsError == true, code);
+            Assert.IsFalse(data["isValid"]!.GetValue<bool>());
+            Assert.AreEqual("UBL", data["format"]!.GetValue<string>());
+            var findings = data["validation"]!["findings"]!.AsArray();
+            Assert.IsTrue(findings.Any(f => f?["code"]?.GetValue<string>() == code &&
+                f["path"]?.GetValue<string>() == path && f["severity"]?.GetValue<string>() == "error"),
+                data.ToJsonString());
+        }
+    }
+
+    [TestMethod]
+    public async Task Official_client_generates_validates_and_reads_artifacts_over_stdio()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var token = timeout.Token;
+        var directory = McpTestSupport.CreateOutputDirectory("stdio");
+        var errors = new ConcurrentQueue<string>();
+        var transport = CreateTransport(directory, errors.Enqueue);
         await using var client = await McpClient.CreateAsync(transport, cancellationToken: token);
         try
         {

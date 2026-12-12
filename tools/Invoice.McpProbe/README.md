@@ -2,10 +2,15 @@
 
 ## Packaged CLI verification
 
-The local preview package is `pax.XRechnung.Mcp` version `0.1.0-preview.1`,
-with installed command `pax-invoice-mcp`. See the [root README](../../README.md#invoice-mcp-cli-tool-local-preview)
-for local installation, `dnx`, runtime prerequisites, and MCP configuration.
-The preview has not been published to NuGet.org.
+This checkout builds `pax.XRechnung.Mcp` version `0.1.0-preview.2` with
+`pax.XRechnung.NET` 0.4.0. See [NuGet](https://www.nuget.org/packages/pax.XRechnung.Mcp)
+for published versions and the [root README](../../README.md#invoice-mcp-cli-tool-preview)
+for installation, `dnx`, runtime prerequisites, and MCP configuration.
+
+For UBL invoices, `validate_invoice` reports `BR-CO-25` for a positive balance
+without a due date or payment terms, `BR-DE-12` for a symbol-only delivery
+postcode, and `INV-EMAIL` for an invalid seller or buyer email endpoint
+(`schemeID="EM"`). Each finding includes the XML path and severity.
 
 From the repository root:
 
@@ -26,7 +31,7 @@ advertised server version and installed-command help/version/error handling.
 To probe an already installed tool against existing direct-service references:
 
 ```sh
-python tools/Invoice.McpProbe/probe.py --host /absolute/path/invoice-tools/pax-invoice-mcp --reference artifacts/invoice-direct-reference --output artifacts/installed-probe --expected-version 0.1.0-preview.1
+python tools/Invoice.McpProbe/probe.py --host /absolute/path/invoice-tools/pax-invoice-mcp --reference artifacts/invoice-direct-reference --output artifacts/installed-probe --expected-version 0.1.0-preview.2
 ```
 
 `--host` accepts a DLL (launched with `dotnet`) or a native executable shim.
