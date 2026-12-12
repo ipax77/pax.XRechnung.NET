@@ -16,17 +16,19 @@ internal sealed partial class CiiReader
         var settlement = Required(line, Ram + "SpecifiedLineTradeSettlement");
         var totals = Required(settlement, Ram + "SpecifiedTradeSettlementLineMonetarySummation");
         var order = IdentifierOf(agreement.Element(Ram + "BuyerOrderReferencedDocument"), "LineID");
+        var id = IdentifierOf(document, "LineID") ?? throw new FormatException("Missing line identifier.");
         return new()
         {
-            Id = IdentifierOf(document, "LineID") ?? throw new FormatException("Missing line identifier."),
+            Id = id,
             Note = document.Element(Ram + "IncludedNote") is { } note ? Note(note) : null,
             Item = Product(Required(line, Ram + "SpecifiedTradeProduct"), Required(settlement, Ram + "ApplicableTradeTax")),
             OrderLineReference = order == null ? null : new() { LineId = order },
-            PriceDetails = Price(agreement),
+            PriceDetails = Price(agreement, id.Content),
             InvoicedQuantity = QuantityOf(Required(delivery, Ram + "BilledQuantity")),
             InvoicePeriod = Period(settlement),
             Allowances = settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Select(Adjustment).ToList(),
             LineExtensionAmount = Money(totals, "LineTotalAmount"),
+            DocumentReference = settlement.Element(Ram + "AdditionalReferencedDocument") is { } doc ? Document(doc) : null,
             BuyerAccountingReference = Optional(settlement.Element(Ram + "ReceivableSpecifiedTradeAccountingAccount"), "ID")
         };
     }
@@ -47,13 +49,13 @@ internal sealed partial class CiiReader
             {
                 ItemClassificationCode = new()
                 {
-                    Content = Value(c), ListId = (string?)c.Attribute("listID") ?? "",
-                    ListVersionId = (string?)c.Attribute("listVersionID")
+                    Content = Value(c), ListId = Attribute(c, "listID") ?? "",
+                    ListVersionId = Attribute(c, "listVersionID")
                 }
             }).ToList()
     };
 
-    private XmlPrice Price(XElement agreement)
+    private XmlPrice Price(XElement agreement, string lineId)
     {
         var net = Required(agreement, Ram + "NetPriceProductTradePrice");
         var price = new XmlPrice
@@ -67,14 +69,16 @@ internal sealed partial class CiiReader
             var quantity = QuantityOf(grossBasis);
             if (quantity.Value != (price.PriceBaseQuantity?.Value ?? 1m) ||
                 quantity.UnitCode != price.PriceBaseQuantity?.UnitCode)
-                throw new NotSupportedException("Differing gross and net price bases are unsupported.");
+                conflicts.Add(new($"BG-25[{lineId}]/BT-149",
+                    FormattableString.Invariant($"Gross basis {quantity.Value} {quantity.UnitCode} differs from net basis {price.PriceBaseQuantity?.Value ?? 1m} {price.PriceBaseQuantity?.UnitCode}.")));
         }
         var amount = Money(gross, "ChargeAmount");
         if (gross.Element(Ram + "AppliedTradeAllowanceCharge") is { } discount)
         {
             price.AllowanceCharge = Adjustment(discount);
             if (price.AllowanceCharge.AllowanceBaseAmount is { } declared && declared.Value != amount.Value)
-                throw new NotSupportedException("Price allowance basis differs from the gross price.");
+                conflicts.Add(new($"BG-25[{lineId}]/BT-148",
+                    FormattableString.Invariant($"Allowance basis {declared.Value} differs from BT-148 gross price {amount.Value}.")));
             price.AllowanceCharge.AllowanceBaseAmount = amount;
         }
         else price.GrossPrice = amount;
@@ -112,28 +116,35 @@ internal sealed partial class CiiReader
     private XmlDate? Date(XElement? parent, string name)
     {
         if (parent?.Element(Ram + name) is not { } date) return null;
-        var text = Required(date, Udt + "DateTimeString");
-        if ((string?)text.Attribute("format") != "102")
+        var text = Required(date, name switch
+        {
+            "FormattedIssueDateTime" or "FormattedReceivedDateTime" => Qdt + "DateTimeString",
+            "TaxPointDate" => Udt + "DateString",
+            _ => Udt + "DateTimeString"
+        });
+        if (Attribute(text, "format") != "102")
             throw new NotSupportedException($"Unsupported date format in {name}.");
         return new() { Value = DateOnly.ParseExact(Value(text), "yyyyMMdd", CultureInfo.InvariantCulture) };
     }
 
     private Identifier? IdentifierOf(XElement? parent, string name) =>
         parent?.Element(Ram + name) is { } id ? Identifier(id) : null;
-    private Identifier Identifier(XElement id) => new() { Content = Value(id), SchemeIdentifier = (string?)id.Attribute("schemeID") };
-    private Quantity QuantityOf(XElement q) => new() { Value = DecimalValue(q), UnitCode = (string?)q.Attribute("unitCode") };
+    private Identifier Identifier(XElement id) => new() { Content = Value(id), SchemeIdentifier = Attribute(id, "schemeID") };
+    private Quantity QuantityOf(XElement q) => new() { Value = DecimalValue(q), UnitCode = Attribute(q, "unitCode") };
     private Amount? OptionalMoney(XElement parent, string name) => parent.Element(Ram + name) == null ? null : Money(parent, name);
     private Amount Money(XElement parent, string name)
     {
         var element = Required(parent, Ram + name);
-        return new() { Value = DecimalValue(element), CurrencyID = (string?)element.Attribute("currencyID") ?? currency };
+        return new() { Value = DecimalValue(element), CurrencyID = Attribute(element, "currencyID") ?? currency };
     }
 
     private decimal? Number(XElement parent, string name) => parent.Element(Ram + name) is { } e ? DecimalValue(e) : null;
 
-    private decimal DecimalValue(XElement e)
+    private decimal DecimalValue(XElement e) => ParseDecimal(Value(e), e.Name.LocalName);
+
+    internal static decimal ParseDecimal(string text, string field)
     {
-        var raw = Value(e).Trim();
+        var raw = text.Trim();
         var value = XmlConvert.ToDecimal(raw);
         // Decimal.Parse can round excess fractional digits without throwing.
         static string Normalize(string s)
@@ -142,7 +153,7 @@ internal sealed partial class CiiReader
             return unsigned.Contains('.', StringComparison.Ordinal) ? unsigned.TrimEnd('0').TrimEnd('.') : unsigned;
         }
         if (Normalize(raw) != Normalize(XmlConvert.ToString(value)))
-            throw new FormatException($"Loss of decimal precision in {e.Name.LocalName}.");
+            throw new FormatException($"Loss of decimal precision in {field}.");
         return value;
     }
 

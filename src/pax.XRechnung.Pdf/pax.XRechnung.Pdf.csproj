@@ -10,6 +10,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
     <ProjectReference Include="../pax.XRechnung.NET/pax.XRechnung.NET.csproj" />
     <ProjectReference Include="../pax.XRechnung.CII/pax.XRechnung.CII.csproj" />

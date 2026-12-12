@@ -153,6 +153,10 @@ public class XmlInvoice
     [SpecificationId("BT-11")]
     public XmlReference? ProjectReference { get; set; }
 
+    /// <summary>Individual advance payments from the Extended profile.</summary>
+    [XmlIgnore]
+    public List<XmlAdvancePayment> AdvancePayments { get; set; } = [];
+
     /// <summary>Invoiced object (BT-18), distinct from supporting documents.</summary>
     [XmlIgnore]
     [SpecificationId("BT-18")]

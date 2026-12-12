@@ -5,6 +5,12 @@ namespace pax.XRechnung.NET.BaseDtos;
 /// <summary>Header and declared totals shared by the default and annotated DTOs.</summary>
 public abstract class InvoiceDetails
 {
+    /// <summary>True when the imported invoice had no BG-16. Older JSON retains its payment instruction.</summary>
+    public bool OmitPaymentInstructions { get; set; }
+
+    /// <summary>Extended CII advance payments.</summary>
+    public List<XmlAdvancePayment> AdvancePayments { get; set; } = [];
+
     /// <summary>Specification identifier.</summary>
     public string CustomizationId { get; set; } = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
 
@@ -134,6 +140,9 @@ public abstract class PartyDetails
 /// <summary>Payment instruction details.</summary>
 public abstract class PaymentDetails
 {
+    /// <summary>True for a proprietary CII creditor account number.</summary>
+    public bool IsProprietary { get; set; }
+
     /// <summary>Payment means text.</summary>
     public string? PaymentMeansText { get; set; }
 

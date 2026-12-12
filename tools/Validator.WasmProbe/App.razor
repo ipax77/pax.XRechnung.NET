@@ -58,6 +58,13 @@
                 findings = validation.Validations.Select(m => new { m.Code, m.RuleSeverity, m.Path, m.Message }).ToArray()
             });
         }
+        var sharedUbl = InvoiceReader.Read(valid);
+        var sharedOk = sharedUbl.Invoice is { } ubl && InvoiceReader.Read(InvoiceWriter.Serialize(ubl,
+            InvoiceFormat.XRechnungCii)).Invoice is { } converted &&
+            InvoiceReader.Read(InvoiceWriter.Serialize(converted, InvoiceFormat.XRechnungUbl)).Invoice?.LegalMonetaryTotal.PayableAmount.Value
+                == ubl.LegalMonetaryTotal.PayableAmount.Value;
+        passed &= sharedOk;
+        outputs.Add(new { name = "sharedUbl", passed = sharedOk, sharedUbl.Diagnostics });
         using var ciiStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("zugferd-invoice.xml")!;
         var cii = XDocument.Load(ciiStream);
         XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
@@ -108,6 +115,32 @@
             && mapped.TaxTotal.TaxSubTotal.Count == 2 && mapped.LegalMonetaryTotal.PayableAmount.Value == 529.87m;
         passed &= preserved;
         outputs.Add(new { name = "ciiRoundTrip", passed = preserved, diagnostics = read.Diagnostics });
+        foreach (var (fixture, format) in new[]
+        {
+            ("xrechnung-cii.xml", InvoiceFormat.XRechnungCii),
+            ("basic.xml", InvoiceFormat.ZugferdBasic),
+            ("extended.xml", InvoiceFormat.ZugferdExtended)
+        })
+        {
+            using var input = Assembly.GetExecutingAssembly().GetManifestResourceStream(fixture)!;
+            var original = XDocument.Load(input);
+            var parsed = InvoiceReader.Read(original.ToString());
+            var ok = parsed.Format == format && parsed.IsSuccess;
+            if (parsed.Invoice is { } invoice)
+            {
+                var again = InvoiceReader.Read(InvoiceWriter.Serialize(invoice, format));
+                ok &= again.Format == format && again.Invoice?.LegalMonetaryTotal.PayableAmount.Value ==
+                    invoice.LegalMonetaryTotal.PayableAmount.Value;
+            }
+            if (format == InvoiceFormat.XRechnungCii)
+            {
+                original.Descendants(ram + "BuyerReference").Remove();
+                var invalid = InvoiceReader.Read(original.ToString());
+                ok &= !invalid.IsSuccess && invalid.Validation.Validations.Any(f => f.Code == "BR-DE-15");
+            }
+            passed &= ok;
+            outputs.Add(new { name = fixture, passed = ok, parsed.Validation.Error, parsed.Diagnostics });
+        }
         result = JsonSerializer.Serialize(new { passed, outputs }, new JsonSerializerOptions { WriteIndented = true });
     }
 }

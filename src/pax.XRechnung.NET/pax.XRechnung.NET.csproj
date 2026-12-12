@@ -4,10 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Description>Import, export and validate XRechnung UBL and ZUGFeRD / Factur-X EN16931 CII invoices.</Description>
+    <Description>Read, write and validate XRechnung UBL and CII and ZUGFeRD / Factur-X Basic, EN16931 and Extended invoices offline.</Description>
     <PackageProjectUrl>https://github.com/ipax77/pax.XRechnung.NET</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/ipax77/pax.XRechnung.NET</RepositoryUrl>
+    <PackageReleaseNotes>Shared profile-aware invoice API, XRechnung CII, Basic and Extended validation, expanded EN16931 mapping and exact price checks. See the mapping guide for conversion limits.</PackageReleaseNotes>
     <PackageTags>dotnet;XRechnung;ZUGFeRD;Factur-X;CII;import;export;validate</PackageTags>
     <AssemblyVersion>0.5.0</AssemblyVersion>
     <Owners>Philipp Hetzner</Owners>
@@ -113,9 +114,18 @@
       <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.15" />
     </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources/Schematrons/XRechnung-2026-08-31/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Schematrons.XRechnung-2026-08-31.%(Filename)%(Extension)" />
+    <None Update="Resources/Schematrons/XRechnung-2026-08-31/*.xsd" Pack="true" PackagePath="validation-rules/XRechnung-2026-08-31/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/2. Factur-X_1.07.3_BASIC/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/2. Factur-X_1.07.3_BASIC/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/2. Factur-X_1.07.3_BASIC/_XSLT_BASIC/*.xslt;Resources/Zugferd/2.3.3/Schema/2. Factur-X_1.07.3_BASIC/_XSLT_BASIC/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/2. Factur-X_1.07.3_BASIC/_XSLT_BASIC/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/4. Factur-X_1.07.3_EXTENDED/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/4. Factur-X_1.07.3_EXTENDED/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/4. Factur-X_1.07.3_EXTENDED/_XSLT_EXTENDED/*.xslt;Resources/Zugferd/2.3.3/Schema/4. Factur-X_1.07.3_EXTENDED/_XSLT_EXTENDED/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/4. Factur-X_1.07.3_EXTENDED/_XSLT_EXTENDED/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/*.xsd" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/3. Factur-X_1.07.3_EN16931/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/_XSLT_EN16931/*.xslt;Resources/Zugferd/2.3.3/Schema/3. Factur-X_1.07.3_EN16931/_XSLT_EN16931/*_codedb.xml" LogicalName="pax.XRechnung.NET.Resources.Zugferd.2.3.3.Schema/3. Factur-X_1.07.3_EN16931/_XSLT_EN16931/%(Filename)%(Extension)" />
     <None Remove="Resources/Zugferd/2.3.3/**/*" />
-    <None Include="Resources/Zugferd/2.3.3/**/*" Pack="true" PackagePath="validation-rules/Zugferd-2.3.3/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Shorten only the package directories for the additional profiles (NuGet NU5123). -->
+    <None Include="Resources/Zugferd/2.3.3/Schema/2. Factur-X_1.07.3_BASIC/**/*" Pack="true" PackagePath="validation-rules/Zugferd-2.3.3/Basic/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="Resources/Zugferd/2.3.3/Schema/4. Factur-X_1.07.3_EXTENDED/**/*" Pack="true" PackagePath="validation-rules/Zugferd-2.3.3/Extended/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="Resources/Zugferd/2.3.3/**/*" Exclude="Resources/Zugferd/2.3.3/Schema/2. */**/*;Resources/Zugferd/2.3.3/Schema/4. */**/*" Pack="true" PackagePath="validation-rules/Zugferd-2.3.3/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -94,7 +94,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
     {
         ArgumentNullException.ThrowIfNull(xmlInvoice);
 
-        if (xmlInvoice.PaymentInstructions.Count == 0)
+        if (xmlInvoice.PaymentInstructions.Count == 0 && !typeof(InvoiceDetails).IsAssignableFrom(typeof(TInvoiceDto)))
             throw new InvalidOperationException("Missing payment instructions (BG-16).");
 
         var xmlTaxCategory = xmlInvoice.TaxTotals.FirstOrDefault(t => t.TaxAmount.CurrencyID == xmlInvoice.DocumentCurrencyCode)
@@ -119,7 +119,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
                 .Select(s => AdditionalDocumentToDto(s)).ToList(),
             SellerParty = SellerPartyToDto(xmlInvoice.SellerParty.Party),
             BuyerParty = BuyerPartyToDto(xmlInvoice.BuyerParty.Party),
-            PaymentMeans = PaymentMeansMapper.FromXml(xmlInvoice.PaymentMeans),
+            PaymentMeans = xmlInvoice.PaymentInstructions.Count == 0 ? new TPayment() : PaymentMeansMapper.FromXml(xmlInvoice.PaymentInstructions[0]),
             PaymentTermsNote = xmlInvoice.PaymentTerms?.Note ?? string.Empty,
             PayableAmount = (double)(xmlInvoice.LegalMonetaryTotal.PayableAmount?.Value ?? 0),
             InvoiceLines = xmlInvoice.InvoiceLines.Select(s => LineToDto(s)).ToList(),
@@ -128,6 +128,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
         if (invoice is InvoiceDetails details)
         {
             details.AdditionalNotes = xmlInvoice.Notes.Skip(1).ToList();
+            details.OmitPaymentInstructions = xmlInvoice.PaymentInstructions.Count == 0;
             details.AdditionalPaymentMeans = xmlInvoice.PaymentInstructions.Skip(1).ToList();
             details.CustomizationId = xmlInvoice.CustomizationId;
             details.ProfileId = xmlInvoice.ProfileId;
@@ -141,6 +142,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             details.ReceiptDocumentReference = xmlInvoice.ReceiptDocumentReference;
             details.OriginatorDocumentReference = xmlInvoice.OriginatorDocumentReference;
             details.ContractDocumentReference = xmlInvoice.ContractDocumentReference;
+            details.AdvancePayments = xmlInvoice.AdvancePayments;
             details.ProjectReference = xmlInvoice.ProjectReference;
             details.PayeeParty = xmlInvoice.PayeeParty;
             details.TaxRepresentativeParty = xmlInvoice.TaxRepresentativeParty;
@@ -180,14 +182,14 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
 
             SellerParty = new() { Party = SellerPartyToXml(dto.SellerParty, dto) },
             BuyerParty = new() { Party = BuyerPartyToXml(dto.BuyerParty) },
-            PaymentMeans = PaymentMeansMapper.ToXml(dto.PaymentMeans),
+            PaymentInstructions = details?.OmitPaymentInstructions == true ? [] : [PaymentMeansMapper.ToXml(dto.PaymentMeans)],
 
             PaymentTerms = string.IsNullOrEmpty(dto.PaymentTermsNote) ? null : new() { Note = dto.PaymentTermsNote },
             InvoiceLines = dto.InvoiceLines.Select(line =>
                 LineToXml(line, dto.DocumentCurrencyCode, category, dto.GlobalTaxScheme, dto.GlobalTax)).ToList(),
         };
 
-        if (string.IsNullOrEmpty(xml.PaymentMeans.PaymentMeansTypeCode))
+        if (xml.PaymentInstructions.Count > 0 && string.IsNullOrEmpty(xml.PaymentMeans.PaymentMeansTypeCode))
             xml.PaymentMeans.PaymentMeansTypeCode = DefaultPaymentMeansTypeCode;
 
         if (details is not null)
@@ -206,6 +208,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             xml.ReceiptDocumentReference = details.ReceiptDocumentReference;
             xml.OriginatorDocumentReference = details.OriginatorDocumentReference;
             xml.ContractDocumentReference = details.ContractDocumentReference;
+            xml.AdvancePayments = details.AdvancePayments;
             xml.ProjectReference = details.ProjectReference;
             xml.PayeeParty = details.PayeeParty;
             xml.TaxRepresentativeParty = details.TaxRepresentativeParty;

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using pax.XRechnung.NET.AnnotatedDtos;
+using pax.XRechnung.NET.BaseDtos;
 using pax.XRechnung.NET.Invoicing;
 using pax.XRechnung.NET.XmlModels;
 
@@ -153,16 +154,143 @@ public sealed class ZugferdConversionTests
     }
 
     [TestMethod]
-    public void ValidButUnmappedBusinessDataIsReported()
+    public void SeparateAdviceAndPrecedingReferencesSurvive()
     {
-        var xml = XDocument.Parse(Example());
-        xml.Descendants(Ram + "ApplicableHeaderTradeDelivery").Single().Add(
-            new XElement(Ram + "DespatchAdviceReferencedDocument", new XElement(Ram + "IssuerAssignedID", "A-23")));
-        var result = ZugferdXmlReader.Read(xml.ToString());
-        Assert.IsTrue(result.Validation.IsValid);
-        Assert.IsFalse(result.IsSuccess);
-        Assert.IsNull(result.Invoice);
-        Assert.IsTrue(result.Diagnostics.Any(d => d.Path.Contains("DespatchAdviceReferencedDocument", StringComparison.Ordinal)));
+        var invoice = Read(Example());
+        invoice.DespatchDocumentReference = new() { Id = new() { Content = "D-23" } };
+        invoice.ReceiptDocumentReference = new() { Id = new() { Content = "R-45" } };
+        invoice.BillingReferences =
+        [
+            new() { InvoiceDocumentReference = new() { Id = new() { Content = "A" }, IssueDate = new DateOnly(2025, 1, 23) } },
+            new() { InvoiceDocumentReference = new() { Id = new() { Content = "B" } } }
+        ];
+        var output = Read(ZugferdXmlWriter.Serialize(invoice));
+        Assert.AreEqual("D-23", output.DespatchDocumentReference!.Id.Content);
+        Assert.AreEqual("R-45", output.ReceiptDocumentReference!.Id.Content);
+        Assert.AreEqual("A", output.BillingReferences[0].InvoiceDocumentReference.Id.Content);
+        Assert.AreEqual(new DateOnly(2025, 1, 23), output.BillingReferences[0].InvoiceDocumentReference.IssueDate!.Value);
+        Assert.AreEqual("B", output.BillingReferences[1].InvoiceDocumentReference.Id.Content);
+        Assert.IsNull(output.BillingReferences[1].InvoiceDocumentReference.IssueDate);
+        invoice.ProjectReference = new() { ProjectName = "Name without ID" };
+        Assert.AreEqual("BT-11", ZugferdXmlWriter.CheckConversion(invoice).Single().Path);
+    }
+
+    [TestMethod]
+    public void UnmappedFieldIsReported()
+    {
+        var model = Mixed();
+        model.PaymentMeans.Id = new() { Content = "Unsupported payment ID" };
+        Assert.AreEqual("BG-16", ZugferdXmlWriter.CheckConversion(model).Single().Path);
+    }
+
+    [TestMethod]
+    public void PriceBaseUsesExactHalfCentRounding()
+    {
+        var model = Mixed();
+        var line = model.InvoiceLines[0];
+        line.InvoicedQuantity.Value = 3;
+        line.PriceDetails.PriceBaseQuantity!.Value = 6;
+        foreach (var price in new[] { 1.0099999999999999999999999999m, 1.01m, 1.0100000000000000000000000001m })
+        {
+            line.PriceDetails.PriceAmount.Value = price;
+            line.Allowances.Clear();
+            line.LineExtensionAmount.Value = price < 1.01m ? 0.50m : 0.51m;
+            Assert.IsFalse(ZugferdXmlWriter.CheckConversion(model).Any(d => d.Path == "BG-25[1]"));
+        }
+        line.PriceDetails.AllowanceCharge = new()
+        {
+            AllowanceBaseAmount = new() { Value = 2m, CurrencyID = "EUR" },
+            AllowanceAmount = new() { Value = 0.99m, CurrencyID = "EUR" }
+        };
+        Assert.IsTrue(ZugferdXmlWriter.CheckConversion(model).Any(d => d.Path == "BG-25[1]" && d.Message.Contains("BT-147")));
+    }
+
+    [TestMethod]
+    public void PreservesProjectAndOptionalPaymentInBothDtoFamilies()
+    {
+        foreach (var example in new[] { "EN16931_Elektron.xml", "EN16931_SEPA_Prenotification.xml", "zugferd-invoice.xml" })
+        {
+            using var reader = new StreamReader(GetType().Assembly.GetManifestResourceStream(example)!);
+            var original = Read(reader.ReadToEnd());
+            var plain = new InvoiceMapper();
+            var annotated = new InvoiceAnnotationMapper();
+            foreach (var invoice in new[]
+            {
+                plain.ToXml(JsonRoundTrip(plain.FromXml(original))),
+                annotated.ToXml(JsonRoundTrip(annotated.FromXml(original)))
+            })
+            {
+                var mapped = Read(ZugferdXmlWriter.Serialize(invoice));
+                if (example == "EN16931_Elektron.xml")
+                {
+                    Assert.AreEqual("13130162", mapped.ProjectReference!.Id.Content);
+                    Assert.AreEqual("Projekt", mapped.ProjectReference.ProjectName);
+                    Assert.Throws<NotSupportedException>(() => InvoiceWriter.Serialize(mapped, InvoiceFormat.XRechnungUbl));
+                }
+                else if (example == "EN16931_SEPA_Prenotification.xml")
+                {
+                    var mandate = mapped.PaymentInstructions.Single().PaymentMandate!;
+                    Assert.AreEqual("REF A-123", mandate.Id.Content);
+                    Assert.AreEqual("DE21860000000086001055", mandate.PayerFinancialAccount.Id.Content);
+                    Assert.AreEqual("DE98ZZZ09999999999", mapped.SellerParty.Party.Identifiers.Single(i => i.Id.SchemeIdentifier == "SEPA").Id.Content);
+                }
+                else Assert.IsEmpty(mapped.PaymentInstructions);
+            }
+        }
+        Assert.IsFalse(JsonSerializer.Deserialize<InvoiceBaseDto>("{}")!.OmitPaymentInstructions);
+        Assert.IsFalse(JsonSerializer.Deserialize<InvoiceAnnotationDto>("{}")!.OmitPaymentInstructions);
+    }
+
+    private static T JsonRoundTrip<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;
+
+    [TestMethod]
+    [DataRow("3", "5")]
+    [DataRow("35", "29")]
+    [DataRow("432", "72")]
+    public void SeparatesTaxPointObjectAndDocumentRoles(string ublCode, string ciiCode)
+    {
+        var model = Mixed();
+        model.InvoicePeriod = new() { DescriptionCode = ublCode };
+        model.ObjectIdentifier = new() { Content = "Object", SchemeIdentifier = "ABT" };
+        model.InvoiceLines[0].DocumentReference = new()
+        {
+            DocumentTypeCode = "130", Id = new() { Content = "Line object", SchemeIdentifier = "ABT" }
+        };
+        model.AdditionalDocumentReferences.Add(new() { Id = new() { Content = "Document" }, DocumentDescription = "Attachment" });
+        model.OriginatorDocumentReference = new() { Id = new() { Content = "Tender" } };
+        model.TaxCurrencyCode = "USD";
+        model.TaxTotals.Insert(0, new() { TaxAmount = new() { CurrencyID = "USD", Value = 22.11m } });
+        var xml = ZugferdXmlWriter.Serialize(model);
+        Assert.AreEqual(ciiCode, XDocument.Parse(xml).Descendants(Ram + "DueDateTypeCode").Single().Value);
+        var mapper = new InvoiceMapper();
+        var output = mapper.ToXml(JsonRoundTrip(mapper.FromXml(Read(xml))));
+        Assert.AreEqual(ublCode, output.InvoicePeriod!.DescriptionCode);
+        Assert.AreEqual("Object", output.ObjectIdentifier!.Content);
+        Assert.AreEqual("ABT", output.ObjectIdentifier.SchemeIdentifier);
+        Assert.AreEqual("Line object", output.InvoiceLines[0].ObjectIdentifier);
+        Assert.AreEqual("ABT", output.InvoiceLines[0].DocumentReference!.Id.SchemeIdentifier);
+        Assert.AreEqual("Tender", output.OriginatorDocumentReference!.Id.Content);
+        Assert.AreEqual("Attachment", output.AdditionalDocumentReferences.Single(d => d.Id.Content == "Document").DocumentDescription);
+        Assert.AreEqual(22.11m, output.TaxTotals.Single(t => t.TaxAmount.CurrencyID == "USD").TaxAmount.Value);
+        Assert.AreEqual(model.TaxTotal.TaxAmount.Value, output.TaxTotal.TaxAmount.Value);
+        output.TaxPointDate = new DateOnly(2026, 1, 1);
+        Assert.AreEqual("BT-7/8", ZugferdXmlWriter.CheckConversion(output).Single().Path);
+    }
+
+    [TestMethod]
+    public void ConflictingRemittanceAndCardNetworkAreRejected()
+    {
+        var invoice = Mixed();
+        invoice.PaymentInstructions.Add(new()
+        {
+            PaymentMeansTypeCode = "58", PaymentId = "other", PayeeFinancialAccount = invoice.PaymentMeans.PayeeFinancialAccount
+        });
+        Assert.AreEqual("BT-83", ZugferdXmlWriter.CheckConversion(invoice).Single().Path);
+        invoice.PaymentInstructions = [new()
+        {
+            PaymentMeansTypeCode = "48", PaymentCardInformation = new() { Number = "1234", NetworkId = "custom" }
+        }];
+        Assert.AreEqual("BG-18", ZugferdXmlWriter.CheckConversion(invoice).Single().Path);
     }
 
     [TestMethod]

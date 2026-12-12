@@ -14,6 +14,12 @@ The original simplified DTO/mapping API remains available.
 | `src/pax.XRechnung.Pdf` | Optional QuestPDF 2026.9.2 renderer and Factur-X packaging |
 | `tools/Invoice.GenerationProbe` | Reproducible local JSON-to-artifacts demonstration |
 
+The optional PDF project now includes PdfPig 0.1.16 for
+`InvoicePdfRenderer.ExtractInvoice(pdfBytes)`. The 0.5.0 probe checks the
+extracted bytes against the validated CII before saving each final PDF.
+The independent Python verifier also extracts the attachment. See the
+[combined release results](../../docs/compatibility-0.5.0.md).
+
 The new integrations are project references in this POC, not published NuGet
 packages. The core library references neither integration, QuestPDF nor MCP.
 The new integration projects are included in the solution build. Tests reference

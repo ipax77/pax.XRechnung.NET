@@ -9,7 +9,7 @@
 - ✅ **Validation**: Ensure XML invoices conform to XRechnung 3.0.2 schema and Schematron rules.
 - 🔁 **Mapping**: Convert XML invoices into strongly typed DTOs.
 - 🧾 **Generation**: Create compliant XML invoices from C# objects.
-- Read and write [ZUGFeRD / Factur-X EN16931 CII](#zugferd-import-and-export) with the same invoice model.
+- Read and write [XRechnung UBL and CII, ZUGFeRD Basic, EN16931 and Extended](#zugferd-import-and-export) with the same invoice model.
 
 
 ## Getting started
@@ -265,7 +265,7 @@ standard XRechnung 3.0 UBL Invoice documents with customization ID
 `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
 The embedded rules are pinned to KoSIT configuration **2026-08-31**, using
 EN 16931 **1.3.16** and XRechnung Schematron **2.6.0**. Extension, CVD, UBL
-CreditNote, CII, and other profiles require an external validator.
+Use `InvoiceReader.Validate(xml, InvoiceFormat.XRechnungCii)` for standard CII. UBL CreditNote and extensions are outside local support.
 
 The validator uses **[The Saxon XSLT and XQuery Processor from Saxonica Limited](https://www.saxonica.com/)**
 (SaxonCS-HE 13.0.0). It works offline after application assets load and caches
@@ -299,7 +299,25 @@ var result = await XmlInvoiceValidator.ValidateSchematron(
 
 ## ZUGFeRD import and export
 
-Version 0.5.0 adds native CII conversion to the existing NuGet package.
+Version 0.5.0 adds a shared API in the existing NuGet package. It detects the
+qualified root and profile, validates the source, then maps supported terms.
+Choose the target explicitly. Serialization checks the exact output and throws
+`NotSupportedException` if conversion or target validation fails.
+
+```csharp
+var source = InvoiceReader.Read(File.ReadAllText("invoice.xml"));
+if (source.IsSuccess)
+{
+    var cii = InvoiceWriter.Serialize(source.Invoice!, InvoiceFormat.XRechnungCii);
+    File.WriteAllText("xrechnung-cii.xml", cii);
+}
+```
+
+Other targets are `XRechnungUbl`, `ZugferdBasic`, `ZugferdEn16931` and
+`ZugferdExtended`. For unsupported terms inspect `source.Diagnostics`.
+See [coverage and limitations](docs/zugferd-mapping.md) and
+[results by fixture](docs/compatibility-0.5.0.md). The following lower-level
+APIs continue to target EN16931 (Comfort).
 Use `pax.XRechnung.NET` and `pax.XRechnung.NET.XmlModels` for these APIs.
 
 ```csharp
@@ -379,7 +397,10 @@ Server start:
 
 <details open="open"><summary>v0.5.0</summary>
 
->- Add native EN16931 CII import and export through `XmlInvoice`, including mixed VAT, adjustments, price bases, prepayments and rounding. Report conversion limitations separately from XML validation.
+>- Add `InvoiceReader` and `InvoiceWriter` for standard XRechnung UBL and CII and Factur-X 1.07.3 Basic, EN16931 and a subset of Extended. Validation runs offline.
+>- Preserve project names, advice and billing references, direct debits, cards, multiple transfers, accounting VAT, tax points and object identifiers. Both supplied DTO families preserve absent payment instructions. Existing JSON defaults to the previous payment behavior.
+>- Keep independent price declarations and check line amounts with exact arithmetic. Conversion diagnostics identify unsupported terms separately from source validation.
+>- Add byte-preserving Factur-X extraction to the optional PDF integration. Core package dependencies are unchanged.
 
 </details>
 

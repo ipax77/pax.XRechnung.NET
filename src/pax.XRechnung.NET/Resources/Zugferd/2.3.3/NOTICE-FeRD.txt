@@ -1,5 +1,5 @@
 FeRD / FNFE-MPE technical validation artifacts
-ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931
+ZUGFeRD 2.3.3 / Factur-X 1.07.3 Basic, EN16931 and Extended
 Copyright (c) 2025 FNFE-MPE | FeRD. All rights reserved.
 
 Source: official FeRD ZF233_EN_01.zip, published 07 May 2025.

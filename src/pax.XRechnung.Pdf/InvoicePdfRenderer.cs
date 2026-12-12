@@ -60,6 +60,20 @@ public static class InvoicePdfRenderer
         }
     }
 
+    /// <summary>Extracts the exact factur-x.xml bytes. Rejects missing or ambiguous attachments.</summary>
+    /// <remarks>Extraction alone does not establish XML validity or PDF/A conformance.</remarks>
+    public static byte[] ExtractInvoice(byte[] pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        if (document.Advanced.TryGetEmbeddedFiles(out var files))
+        {
+            var invoices = files.Where(f => string.Equals(f.Name, "factur-x.xml", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (invoices.Count == 1) return invoices[0].Memory.ToArray();
+        }
+        throw new InvalidDataException("Expected exactly one factur-x.xml attachment.");
+    }
+
     private static string ReadMetadata()
     {
         using var stream = typeof(InvoicePdfRenderer).Assembly

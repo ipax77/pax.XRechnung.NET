@@ -1,5 +1,8 @@
 # Native ZUGFeRD support in pax.XRechnung.NET 0.5.0
 
+This document records the original migration scope. The [combined plan](../PLAN.md)
+and [0.5.0 results](compatibility-0.5.0.md) supersede it.
+
 ## Goal and boundaries
 
 Ship bidirectional ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 (Comfort) CII in the existing NuGet package. Remove BeInX's dependency on ZUGFeRD-csharp 18.0.1. The library already has independent validation and calculated CII generation. Use the archived 18.0.1 tag only to understand older documents. Keep the existing .NET 10, offline, WebAssembly and UBL contracts.

@@ -15,6 +15,11 @@
   <ItemGroup>
     <ProjectReference Include="..\pax.XRechnung.NET\pax.XRechnung.NET.csproj" />
     <ProjectReference Include="..\pax.XRechnung.CII\pax.XRechnung.CII.csproj" />
+    <EmbeddedResource Include="../pax.XRechnung.NET/Resources/Schematrons/XRechnung-2026-08-31/CII-SHA256.txt" LogicalName="cii.sha256" />
+    <EmbeddedResource Include="../pax.XRechnung.NET/Resources/Zugferd/2.3.3/profiles.sha256" LogicalName="profiles.sha256" />
+    <EmbeddedResource Include="Resources/xrechnung-cii/*" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/zugferd/examples.sha256" LogicalName="examples.sha256" />
+    <EmbeddedResource Include="Resources/zugferd/Examples/**/*.xml" Exclude="Resources/zugferd/Examples/3. EN16931/EN16931_Einfach/*.xml" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/zugferd/Examples/3. EN16931/EN16931_Einfach/EN16931_Einfach.xml" LogicalName="zugferd-invoice.xml" />
   </ItemGroup>
 

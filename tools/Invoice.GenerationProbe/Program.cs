@@ -65,6 +65,8 @@ try
         File.WriteAllBytes(Path.Combine(directory, "factur-x.xml"), ciiBytes);
         WriteJson(Path.Combine(directory, "snapshot.json"), invoice);
         var pdf = InvoicePdfRenderer.Render(invoice);
+        if (!InvoicePdfRenderer.ExtractInvoice(pdf).AsSpan().SequenceEqual(ciiBytes))
+            throw new InvalidDataException("Embedded invoice differs from the validated CII.");
         File.WriteAllBytes(Path.Combine(directory, "invoice.pdf"), pdf);
         reports.Add(new
         {

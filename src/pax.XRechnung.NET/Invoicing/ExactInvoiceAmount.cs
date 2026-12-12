@@ -42,13 +42,12 @@ internal readonly record struct ExactInvoiceAmount(BigInteger Coefficient, int S
 
     internal ExactInvoiceAmount DivideBy100() => new(Coefficient, Scale + 2);
 
-    internal decimal RoundToCents()
+    internal decimal RoundToCents(decimal basis = 1m)
     {
-        if (Scale <= 2)
-            return (decimal)(Coefficient * Power(2 - Scale)) / 100m;
-
-        var divisor = Power(Scale - 2);
-        var cents = BigInteger.DivRem(Coefficient, divisor, out var remainder);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(basis);
+        var denominator = FromDecimal(basis);
+        var divisor = Power(Scale) * denominator.Coefficient;
+        var cents = BigInteger.DivRem(Coefficient * Power(denominator.Scale + 2), divisor, out var remainder);
         if (BigInteger.Abs(remainder) * 2 >= divisor)
             cents += Coefficient.Sign;
         return (decimal)cents / 100m;

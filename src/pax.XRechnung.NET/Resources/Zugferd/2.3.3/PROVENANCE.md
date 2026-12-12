@@ -1,8 +1,10 @@
-# Official ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 resources
+# Official ZUGFeRD 2.3.3 / Factur-X 1.07.3 resources
 
 Source URL: https://www.ferd-net.de/fileadmin/user_upload/FeRD/Downloads/ZF233_EN_01.zip
 Retrieved and verified: 2026-10-10
 ZIP SHA-256: `cca2ac49a5012ad82c2c42342968486f012d49b1d9f027119c03158c83dfe659`
+
+## EN16931
 
 All normative resources below were extracted directly from the publisher-hosted official FeRD ZIP. The ZIP-relative directory structure and filenames are preserved exactly under this directory. No files were renamed, reserialized, regenerated, or modified; XSD import paths and the compiled stylesheet's document() reference are unchanged. Raw-byte SHA-256 checks against the ZIP passed for all eight copied technical files. Git attributes disable text conversion for the copied official files.
 
@@ -46,3 +48,26 @@ Invoke-WebRequest 'https://www.ferd-net.de/fileadmin/user_upload/FeRD/Downloads/
 ```
 
 The verifier checks the pinned ZIP hash, compares every copied technical file against raw decompressed ZIP bytes, and walks the complete root-schema dependency closure. Production tests separately check the SHA-256 of all six actual embedded manifest resources and the availability of every declared XSD dependency. Validation rejects DTDs, ignores invoice-supplied schemaLocation and xml-stylesheet directives, blocks external Saxon functions/protocols, and only resolves the exact embedded stylesheet code-list URI.
+
+## Basic, Extended and example verification for 0.5.0
+
+On 2026-12-12 the same pinned publisher ZIP supplied four XSDs, one compiled
+stylesheet and its code database for each additional profile. [profiles.sha256](profiles.sha256)
+records the unchanged ZIP paths and bytes. The same attribution and notices apply.
+NuGet uses shorter Basic/ and Extended/ directories for these additional copies
+to stay within the package path limit. Resource names and relative imports are unchanged.
+
+The [fixture manifest](../../../../pax.XRechnung.NET.tests/Resources/zugferd/examples.sha256)
+records raw SHA-256 and exact ZIP paths under `Examples/` for all 22 EN16931,
+three Basic, six Extended and three XRechnung 3.0 examples. Local paths are
+relative to `src/pax.XRechnung.NET.tests/Resources/zugferd/`. These examples
+retain the publisher's comments and rights notices. Only test and probe projects
+embed examples. The earlier Einfach fixture is reused.
+
+All 22 EN16931 XML files also matched the corresponding bytes in
+[ZUGFeRD-csharp 18.0.1](https://github.com/stephanstapel/ZUGFeRD-csharp/tree/18.0.1/documentation/zugferd233de)
+under `documentation/zugferd233de/Beispiele/` in place of `Examples/`.
+The tag archive SHA-256 was `2e90b34d6d5c95a1f6b87532f3b3d6ea8c2a05f3bf847fcfa619a45dc19f6de2`.
+Code-list XML is excluded. No runtime or build step needs this repository.
+Use the verifier above after replacing publisher resources, review all manifest
+changes and rerun the profile suites and browser probe before changing a pin.

@@ -132,9 +132,8 @@ public sealed class InvoiceToolService(ArtifactStore store)
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var validation = await Task.Run(() => format == "UBL"
-                ? XmlInvoiceValidator.ValidateSchematron(xml).GetAwaiter().GetResult()
-                : ZugferdXmlValidator.Validate(xml), cancellationToken).ConfigureAwait(false);
+            var validation = await Task.Run(() => InvoiceReader.Validate(xml,
+                format == "UBL" ? InvoiceFormat.XRechnungUbl : InvoiceFormat.ZugferdEn16931), cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new(!validation.IsValid, new JsonObject
             {

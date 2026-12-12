@@ -40,3 +40,28 @@ See Saxon-MPL-2.0.txt. The NuGet package contains a generic proprietary
 SaxonCS LICENSE.txt; use the product-specific HE licensing section above to
 distinguish it from commercial SaxonCS-EE. No license key was used in either
 the desktop or published browser tests.
+
+Standard CII scenario, verified 2026-12-12
+==========================================
+
+CII-SHA256.txt records the exact six archive paths and hashes from the same
+KoSIT distribution pinned above. Local files use the corresponding basenames.
+The four D16B XSDs retain their UN/CEFACT 2016 copyright and permission notices.
+The compiled CEN 1.3.16 and XRechnung 2.6.0 rules include code lists and use
+the same licenses as their UBL counterparts. The standard CII scenario sets
+BR-CL-21 and BR-CL-23 to warning, CII-SR-452/453/454/465/466 to error and
+CII-SR-475/476 to information. Extension and CVD scenarios are excluded.
+
+The KoSIT XRechnung 3.0.2 testsuite v2026-08-31 comes from
+https://github.com/itplr-kosit/xrechnung-testsuite/releases/tag/v2026-08-31
+Archive xrechnung-3.0.2-testsuite-2026-08-31.zip
+SHA-256 1e81ef7563e0fa04c0e0b0631318a7e0843a3c0beb57d83ef95ac0c4a095e3d7
+The test-only Resources/xrechnung-cii/kosit.sha256 lists the original positive
+examples by path and hash. Negative tests remove routing and electronic addresses
+in memory. Three unchanged FeRD XRECHNUNG examples exercise CII-SR-465.
+See the FeRD provenance and test fixture manifest for their origin.
+
+To update, verify both archive hashes, compare the standard CII locations and
+customLevel entries in scenarios.xml, copy the raw entries listed in both
+manifests, review notices, regenerate SHA-256 and test .NET and trimmed WASM.
+Never substitute the root-level EN16931 stylesheet for the scenario entry.

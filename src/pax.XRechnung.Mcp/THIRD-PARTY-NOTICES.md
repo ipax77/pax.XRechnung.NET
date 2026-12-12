@@ -5,6 +5,7 @@ Their licenses remain applicable independently of the repository LICENSE.
 
 - QuestPDF: https://www.questpdf.com/license/ — select the license applicable to
   your use with `--questpdf-license`. The Community default is not an entitlement.
+- PdfPig (optional PDF integration) https://github.com/UglyToad/PdfPig (Apache-2.0).
 - SaxonCS-HE: https://www.saxonica.com/ — see the bundled Saxon notice.
 - ModelContextProtocol: https://github.com/modelcontextprotocol/csharp-sdk (Apache-2.0).
 - Microsoft.Extensions and System packages: https://github.com/dotnet (MIT).

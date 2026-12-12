@@ -1,43 +1,96 @@
-# EN16931 CII conversion in 0.5.0
+# Invoice conversion in 0.5.0
 
-The main package reads and writes ZUGFeRD 2.3.3 / Factur-X 1.07.3
-EN16931 (Comfort). The guideline is `urn:cen.eu:en16931:2017`. The library
-uses the [pinned FeRD resources](../src/pax.XRechnung.NET/Resources/Zugferd/2.3.3/PROVENANCE.md)
-offline. Other profiles and XRechnung CII are outside this mapping.
+## Entry points
 
-## Choosing an API
+`InvoiceReader.Read(xml)` checks the root namespace, local name and profile ID.
+Check `Format`, `Validation` and `Diagnostics`. Only `IsSuccess` supplies an
+`XmlInvoice`. To validate XML independently of mapping, call
+`InvoiceReader.Validate(xml, format)`. Unsupported input has no detected format
+and an explanatory error. DTDs and external resolution are disabled.
 
-- Use `ZugferdXmlValidator.Validate(xml)` to check a document even if the application cannot edit all its fields.
-- Use `ZugferdXmlReader.Read(xml)` for import. It validates the original once, then maps the validated document. Inspect `Validation` for rule IDs, messages and locations and `Diagnostics` for unsupported terms or inconsistent declarations. Only a successful result contains an invoice.
-- Use `ZugferdXmlWriter.CheckConversion(model)` before export. An empty list means the conversion checks passed. Run the validator on the exact output from `Serialize` before delivery. `SerializeUtf8` provides the equivalent bytes without a BOM.
-- Use `XmlInvoice` directly for CII data that the DTO editor cannot represent. In particular, the official example has payment terms but no payment instruction. The DTO mapper requires a payment instruction. Access `PaymentInstructions` to check presence because the `PaymentMeans` getter creates a default instruction.
+`InvoiceWriter.Serialize(invoice, format)` requires an explicit target and validates
+the generated XML against that target. A failed conversion or target validation
+throws `NotSupportedException`. No fallback profile is selected. Preserve the
+original file for archiving. Formatting, prefixes and comments can change.
 
-## Mapping
+The existing `ZugferdXmlReader`, `ZugferdXmlValidator` and `ZugferdXmlWriter`
+continue to target Comfort. `CheckConversion` reports model issues without running
+Schematron. The lower-level `Serialize`, `SerializeUtf8` and UBL `XmlInvoiceWriter`
+require separate output validation. `SerializeUtf8` emits deterministic UTF-8
+without a BOM. Direct UBL serialization ignores CII-only properties. Use the
+shared writer to reject unrepresentable CII declarations before UBL export.
 
-| Business terms | Mapping and constraints |
-|---|---|
-| BT-1–3, 5, 9, 10, 20–24 | Preserve invoice ID, type, issue and due dates, currency, buyer reference, terms and process. The CII guideline is independent of UBL customization. Repeated notes use the existing `#ABC#text` subject convention. Ambiguous notes are rejected. |
-| BT-11–14, 19, BG-24 | Project, order, contract, accounting reference and supporting document IDs. An ID-only project uses its ID for the required CII project name. A distinct incoming name cannot round-trip. Supporting documents use type 916, optional description, URI or embedded content with MIME type and filename. |
-| BG-4–12 | Legal and trading names, party and company IDs, three address lines, country subdivision, contact and separate endpoint schemes. VAT maps to VA and local fiscal registrations to FC. Payee and tax representative details are supported. Website and logo-link metadata are local to the application. |
-| BG-13–15, BG-26 | Delivery party, destination, delivery date and date-only invoice and line periods. An empty delivery container is emitted when necessary. |
-| BG-16–19 | Zero or one payment instruction. Codes 30 and 58 use IBAN, account holder, BIC, payment text and remittance reference. Card, debit and multiple instructions are unsupported. |
-| BG-20–23 | Document allowances and charges, taxable bases and VAT groups in one currency, exemption code and reason, declared totals, prepayments and payable rounding. |
-| BG-25–32 | Original line IDs, notes, product identifiers, description, classifications, attributes, origin, exact billed quantities and units, price base, net price, discount, gross price, line adjustments and VAT. Gross price without a discount uses `XmlPrice.GrossPrice` and is specific to CII. |
+## Profiles
 
-The writer checks line nets and sums, adjustment totals, VAT by category and
-rate, gross and the balance after payments and rounding. It preserves declared
-amounts. New calculated invoices use `InvoiceCalculator` followed by
-`UblInvoiceGenerator.Map`. No CII conversion passes imported totals through the calculator.
+| Format | Detect and validate | Read and write | Limits |
+|---|---|---|---|
+| XRechnungUbl | Standard 3.0.2 UBL Invoice | Yes | UBL CreditNote, CVD and extension profiles excluded |
+| XRechnungCii | Standard 3.0.2 D16B | Yes | KoSIT requires routing and electronic addresses. A valid Comfort invoice can lack these. |
+| ZugferdBasic | Factur-X 1.07.3 Basic | Yes | Reduced grammar. For example, a project, contact or item description can prevent export. No stripping for Basic. |
+| ZugferdEn16931 | Factur-X 1.07.3 EN16931 | Yes | The table below describes the supported terms. |
+| ZugferdExtended | Factur-X 1.07.3 Extended | Subset | Shared terms plus individual advances. Extra invoicee, package quantities, exchange-rate details and multiple order data are examples of blocked input. |
+| Minimum, Basic WL | Unsupported | No | The editor and calculator require item lines. No reconstruction from header totals. |
+| E-Reporting | Unsupported | No | Neither BeInX nor the generation service consumes reporting messages. |
+| ZUGFeRD 1.x and 2.0 | Unsupported as distinct profiles | No version conversion | The old BeInX examples already use the supported EN16931 identifier and syntax. A shared identifier alone cannot identify the original release. |
 
-Conversion preserves supported business values. Keep the original file for
-archival use. Prefixes, formatting, comments and arbitrary extensions are outside
-the preservation guarantee. A valid CII may lack information needed for
-XRechnung UBL. Validate each intended output independently.
+Both XRechnung syntaxes use `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
+Comfort uses `urn:cen.eu:en16931:2017`. Basic appends
+`#compliant#urn:factur-x.eu:1p0:basic` and Extended appends
+`#conformant#urn:factur-x.eu:1p0:extended` to the Comfort ID.
+See the pinned [KoSIT](../src/pax.XRechnung.NET/Resources/Schematrons/XRechnung-2026-08-31/PROVENANCE.txt)
+and [FeRD](../src/pax.XRechnung.NET/Resources/Zugferd/2.3.3/PROVENANCE.md) resources.
 
-## Verification
+## Business-term coverage
 
-Run `dotnet test pax.XRechnung.NET.sln -c Release` and the
-[offline WebAssembly probe](../tools/Validator.WasmProbe/README.md).
-[Conversion tests](../src/pax.XRechnung.NET.tests/ZugferdConversionTests.cs)
-compare the official example's complete set of values, exercise JSON and DTO
-round trips and reject unsupported or inconsistent declarations.
+The cross-format column applies where the destination rules permit the values.
+A successful validation alone does not establish that the model can represent
+every field. Unmapped CII leaves, attributes and extra occurrences block import.
+
+| Terms | CII read | CII write | UBL and CII preservation |
+|---|---|---|---|
+| BT-1–3, 5, 9–10, 19–24 | Yes | Yes | IDs, dates, currency, buyer and accounting references, terms and process. Profile ID is target-specific. Repeated notes use the existing #ABC# subject convention. Ambiguous notes are rejected. |
+| BT-6–8, 110–111 | Yes | Yes | Match VAT totals by currency. Only invoice VAT has subtotals. Preserve the tax point date or translate the date code. Conflicting header values are rejected. |
+| BT-11 | ID and name | ID and name | UBL has only ID. CII uses the ID as a fallback name. Distinct names block shared UBL output. Empty projects are omitted and names without IDs are rejected. |
+| BT-12–17, 25–26 | Yes | Yes | Contract, purchase and sales orders, receipt and despatch advice, tender (50), repeated preceding invoices with optional dates. |
+| BT-18, BT-128, BG-24 | Yes | Yes | Type 130 with ReferenceTypeCode carries the object scheme. Supporting documents use 916, optional description, URI or embedded content, MIME type and filename. |
+| BG-4–12 | Yes | Yes | Party identifiers and schemes, trading and legal names, address lines, subdivision, contact and separate endpoints. VAT maps to VA. Seller fiscal registration uses FC, so UBL non-VAT markers such as ??? and ID normalize to FC. Only one buyer VAT registration is supported in Comfort. Website and logo metadata stay local. |
+| BG-13–15, BG-26 | Yes | Yes | Delivery name, location and date, invoice and line periods with date boundaries. |
+| BT-81–86 | Yes | Yes | Repeated 30/58 transfers preserve each account, holder, bank and payment text. CII has one remittance reference. Conflicts block output. Single codes 1, 42 and 68 are supported in the tested shapes. |
+| BT-87–88 | Yes | Yes | Card codes 48, 54 and 55 preserve masked number and holder. CII has no card network. UBL uses the KoSIT placeholder mapped-from-cii. A distinct network blocks CII. |
+| BT-89–91 | Yes | Yes | Direct debit 49/59 uses the mandate, debtor account and creditor reference. SEPA requires one creditor ID on seller or payee. |
+| BG-20–23 | Yes | Yes | Document allowances and charges, bases, rates, VAT, exemptions, prepayments, rounding and payable. |
+| BG-25–32 | Yes | Yes | Line IDs and notes, product identifiers, description, classifications, attributes, origin, quantity, unit, price base, line adjustments and VAT. |
+| BT-146–149 | Yes | Yes | Explicit discounts must reconcile exactly. Gross and net without discount remain independent in CII. UBL cannot carry that gross declaration without an allowance. No discount is inferred. |
+| Extended advances | Yes | Yes | Preserve payment amount, date, associated taxes and original invoice. Their sum must agree with prepayment. Shared export to other profiles is refused. |
+
+BT-8 uses UBL codes 3, 35, 432 for invoice, delivery and payment dates.
+The corresponding CII codes are 5, 29, 72 in the
+[CEN CII binding, BT-8 table](https://cdn.standards.iteh.ai/samples/63741/7d7ab2d99ef44b56ba4afcd87c39c87b/SIST-TS-CEN-TS-16931-3-3-2018.pdf#page=10).
+
+Both built-in DTO families retain the project name and the additional groups
+through JSON. `OmitPaymentInstructions` records absence. Older JSON without
+that flag keeps the previous payment behavior. Inspect `PaymentInstructions`
+for presence because the compatibility getter `PaymentMeans` creates a default.
+Custom DTOs without `InvoiceDetails` still require an instruction.
+
+## Monetary and integration boundaries
+
+Conversion checks the declared line net against exact quantity times net price
+divided by base, rounded to cents away from zero, then applies line charges and
+allowances. It checks VAT by rate and category, sums and the balance after
+prepayment and rounding. An absent outside-scope rate can match a zero
+breakdown rate. Both original spellings survive. Imported invoices never go
+through the calculator. See [fixture results](compatibility-0.5.0.md).
+
+BeInX keeps its existing editor, PDF and finalization limits. The optional
+`pax.XRechnung.Pdf` project uses QuestPDF for attachment and PdfPig for
+`InvoicePdfRenderer.ExtractInvoice`. Extraction requires one factur-x.xml and
+returns the original bytes. Validate before relying on extracted XML. The MCP
+host uses the shared validator with its existing two formats. No PDF engine
+or MCP dependency enters the core.
+
+A separate HTML renderer would need template localization, escaping of all
+invoice text, a policy for external links and attachments, and independent
+layout tests. The current consumers already have a Blazor view or PDF output.
+Defer an HTML package until a consumer needs standalone HTML. Its input should
+be the validated model and its totals should come directly from the invoice.
