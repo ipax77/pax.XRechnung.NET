@@ -334,7 +334,17 @@ Server start:
 
 # ChangeLog
 
-<details open="open"><summary>v0.3.4</summary>
+<details open="open"><summary>v0.4.0</summary>
+
+>- **Breaking change** — `XmlTaxCategory.Percent` is now `decimal?`. An omitted VAT rate stays absent. Set the rate explicitly when required.
+>- Preserve declared totals, prepayments, rounding, VAT breakdowns and exact line prices when editing imported XRechnung 3.0.2 UBL invoices. The built-in DTO mappers reject inconsistent line sums or balances on export.
+>- Preserve electronic addresses, repeated notes, references, delivery details, payment accounts, card payments, direct debit mandates and item classifications. All 32 standard samples pass local validation after XML and DTO round trips.
+>- Add local checks for payment terms or a due date on positive balances (BR-CO-25), symbol-only delivery postcodes and invalid EM endpoints.
+>- Add `InvoiceCalculator` and `UblInvoiceGenerator` for new invoices with multiple standard VAT rates and fixed line and document adjustments.
+
+</details>
+
+<details><summary>v0.3.4</summary>
 
 >- Update System.Security.Cryptography.Xml and its transitive System.Security.Cryptography.Pkcs dependency to 10.0.15 to resolve known security vulnerabilities.
 >- Update Microsoft.Extensions.Http to 10.0.15 and MSTest to 4.5.3. The library continues to target .NET 10.
