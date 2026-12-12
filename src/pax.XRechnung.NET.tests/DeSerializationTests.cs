@@ -49,9 +49,10 @@ public sealed class DeSerializationTests
         var deserializedDto = mapper.FromXml(deserializedInvoice);
         // Compare all original contract fields. Import also populates declared totals,
         // explicit endpoints and per-line VAT that the new DTO left to the mapper.
-        var json1 = JsonSerializer.Serialize<IInvoiceBaseDto>(invoiceDto);
-        var json2 = JsonSerializer.Serialize<IInvoiceBaseDto>(deserializedDto);
-        Assert.AreEqual(json1, json2);
+        // Decimal values can gain trailing zeros when the mapper calculates totals.
+        var expected = JsonSerializer.SerializeToElement<IInvoiceBaseDto>(invoiceDto);
+        var actual = JsonSerializer.SerializeToElement<IInvoiceBaseDto>(deserializedDto);
+        Assert.IsTrue(JsonElement.DeepEquals(expected, actual));
         var persisted = JsonSerializer.Deserialize<InvoiceBaseDto>(JsonSerializer.Serialize(deserializedDto));
         Assert.IsNotNull(persisted);
         Assert.AreEqual(xmlText, XmlInvoiceWriter.Serialize(mapper.ToXml(persisted)));

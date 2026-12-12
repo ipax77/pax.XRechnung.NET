@@ -48,14 +48,6 @@ public static class InvoiceMapperUtils
     /// </summary>
     /// <param name="value"></param>
     /// <returns></returns>
-    public static decimal RoundAmount(double value) =>
-        Math.Round((decimal)value, 2, MidpointRounding.AwayFromZero);
-
-    /// <summary>
-    /// RoundAmount
-    /// </summary>
-    /// <param name="value"></param>
-    /// <returns></returns>
     public static decimal RoundAmount(decimal value) =>
         Math.Round(value, 2, MidpointRounding.AwayFromZero);
 

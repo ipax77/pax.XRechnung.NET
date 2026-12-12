@@ -189,7 +189,7 @@ public static InvoiceBaseDto GetInvoiceBaseDto()
     {
         GlobalTaxCategory = "S",
         GlobalTaxScheme = "VAT",
-        GlobalTax = 19.0,
+        GlobalTax = 19.0m,
         Id = "1",
         IssueDate = new DateTime(2025, 05, 01),
         InvoiceTypeCode = "380",
@@ -226,14 +226,14 @@ public static InvoiceBaseDto GetInvoiceBaseDto()
             PaymentMeansTypeCode = "30",
         },
         PaymentTermsNote = "Zahlbar innerhalb von 14 Tagen nach Erhalt der Rechnung.",
-        PayableAmount = 119.0,
+        PayableAmount = 119.0m,
         InvoiceLines = [
             new InvoiceLineBaseDto()
             {
                 Id = "1",
-                Quantity = 1.0,
+                Quantity = 1.0m,
                 QuantityCode = "HUR",
-                UnitPrice = 100.0,
+                UnitPrice = 100.0m,
                 Name = "Test Job"
             }
         ]
@@ -397,6 +397,7 @@ Server start:
 
 <details open="open"><summary>v0.5.0</summary>
 
+>- **Breaking change** — `GlobalTax`, `PayableAmount`, `Quantity`, `UnitPrice` and `LineTotal` changed from `double` to `decimal` in both DTO families and their interfaces. Update custom DTOs and the `tax` parameter in `LineToXml` and `InvoiceLineMapperBase.ToXml` overrides. `InvoiceMapperUtils.RoundAmount` now accepts only `decimal`. Use literals such as `19.0m`.
 >- Add `InvoiceReader` and `InvoiceWriter` for standard XRechnung UBL and CII and Factur-X 1.07.3 Basic, EN16931 and a subset of Extended. Validation runs offline.
 >- Preserve project names, advice and billing references, direct debits, cards, multiple transfers, accounting VAT, tax points and object identifiers. Both supplied DTO families preserve absent payment instructions. Existing JSON defaults to the previous payment behavior.
 >- Keep independent price declarations and check line amounts with exact arithmetic. Conversion diagnostics identify unsupported terms separately from source validation.

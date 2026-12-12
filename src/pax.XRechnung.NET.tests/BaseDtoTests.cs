@@ -12,7 +12,7 @@ public class BaseDtoTests
         {
             GlobalTaxCategory = "S",
             GlobalTaxScheme = "VAT",
-            GlobalTax = 19.0,
+            GlobalTax = 19.0m,
             Id = "1",
             IssueDate = new DateTime(2025, 05, 01),
             InvoiceTypeCode = "380",
@@ -49,14 +49,14 @@ public class BaseDtoTests
                 PaymentMeansTypeCode = "30",
             },
             PaymentTermsNote = "Zahlbar innerhalb 14 Tagen nach Erhalt der Rechnung.",
-            PayableAmount = 119.0,
+            PayableAmount = 119.0m,
             InvoiceLines = [
                 new InvoiceLineBaseDto()
                 {
                     Id = "1",
-                    Quantity = 1.0,
+                    Quantity = 1.0m,
                     QuantityCode = "HUR",
-                    UnitPrice = 100.0,
+                    UnitPrice = 100.0m,
                     Name = "Test Job"
                 }
             ]

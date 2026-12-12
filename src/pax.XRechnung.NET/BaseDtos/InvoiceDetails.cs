@@ -68,15 +68,15 @@ public abstract class InvoiceDetails
     /// <summary>Document allowances and charges.</summary>
     public List<XmlAllowanceCharge> AllowanceCharges { get; set; } = [];
 
-    /// <summary>Legacy double view of the declared balance. Use LegalMonetaryTotal for exact amounts.</summary>
-    public double PayableAmount
+    /// <summary>Balance due, kept in sync with the declared monetary total when present.</summary>
+    public decimal PayableAmount
     {
-        get => LegalMonetaryTotal is null ? field : (double)LegalMonetaryTotal.PayableAmount.Value;
+        get => LegalMonetaryTotal?.PayableAmount.Value ?? field;
         set
         {
             field = value;
-            if (LegalMonetaryTotal is not null && (double)LegalMonetaryTotal.PayableAmount.Value != value)
-                LegalMonetaryTotal.PayableAmount.Value = (decimal)value;
+            if (LegalMonetaryTotal is not null)
+                LegalMonetaryTotal.PayableAmount.Value = value;
         }
     }
 
@@ -172,7 +172,7 @@ public abstract class DocumentReferenceDetails
 /// <summary>Exact line values and item details.</summary>
 public abstract class InvoiceLineDetails
 {
-    /// <summary>Invoiced quantity without conversion to double.</summary>
+    /// <summary>Invoiced quantity shared with the DTO's Quantity property.</summary>
     public decimal ExactQuantity
     {
         get;
@@ -183,7 +183,7 @@ public abstract class InvoiceLineDetails
         }
     }
 
-    /// <summary>Net price without conversion to double.</summary>
+    /// <summary>Net price shared with the DTO's UnitPrice property.</summary>
     public decimal ExactUnitPrice
     {
         get;

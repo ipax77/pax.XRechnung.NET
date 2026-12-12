@@ -201,8 +201,8 @@ public class SchematronValidationTests
 
         var invoiceBaseDto = BaseDtoTests.GetInvoiceBaseDto();
 
-        var quantity = 1.17777;
-        var unitPrice = 117.17;
+        var quantity = 1.17777m;
+        var unitPrice = 117.17m;
         invoiceBaseDto.InvoiceLines[0].Quantity = quantity;
         invoiceBaseDto.InvoiceLines[0].UnitPrice = unitPrice;
         invoiceBaseDto.PayableAmount = quantity * unitPrice;

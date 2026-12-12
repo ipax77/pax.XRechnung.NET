@@ -108,7 +108,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
         {
             GlobalTaxCategory = taxCategory,
             GlobalTaxScheme = taxScheme,
-            GlobalTax = (double)tax,
+            GlobalTax = tax,
             Id = xmlInvoice.Id.Content,
             IssueDate = InvoiceMapperUtils.GetDateTime(xmlInvoice.IssueDate),
             DueDate = xmlInvoice.DueDate == null ? null : InvoiceMapperUtils.GetDateTime(xmlInvoice.DueDate.Value),
@@ -121,7 +121,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             BuyerParty = BuyerPartyToDto(xmlInvoice.BuyerParty.Party),
             PaymentMeans = xmlInvoice.PaymentInstructions.Count == 0 ? new TPayment() : PaymentMeansMapper.FromXml(xmlInvoice.PaymentInstructions[0]),
             PaymentTermsNote = xmlInvoice.PaymentTerms?.Note ?? string.Empty,
-            PayableAmount = (double)(xmlInvoice.LegalMonetaryTotal.PayableAmount?.Value ?? 0),
+            PayableAmount = xmlInvoice.LegalMonetaryTotal.PayableAmount?.Value ?? 0m,
             InvoiceLines = xmlInvoice.InvoiceLines.Select(s => LineToDto(s)).ToList(),
         };
         invoice.BuyerParty.BuyerReference = xmlInvoice.BuyerReference;
@@ -340,7 +340,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
                                             string currencyId,
                                             string taxCategory,
                                             string taxScheme,
-                                            double tax)
+                                            decimal tax)
         => InvoiceLineMapper.ToXml(dtoLine, currencyId, taxCategory, taxScheme, tax);
 
     /// <summary>

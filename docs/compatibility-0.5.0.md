@@ -5,6 +5,8 @@ rules and the [fixture suites](../src/pax.XRechnung.NET.tests/CompatibilityTests
 Each supported case validates the original, maps, serializes, validates the
 result, re-imports and compares business terms. Blocked cases require the
 specific diagnostic and field. These counts describe the samples only.
+See [BT-131 discrepancies and proposed options](#bt-131-discrepancies-and-proposed-options)
+for why a validated invoice can still fail conversion.
 
 ## FeRD 2.3.3 Comfort
 
@@ -122,6 +124,49 @@ the identifiers themselves. BeInX has independent editing and preview limits.
   counterpart. The three FeRD XRECHNUNG examples Einfach, Elektron and
   Reisekostenabrechnung fail the pinned KoSIT CII-SR-465 seller contact rule.
   The tests also remove routing and endpoints from a valid KoSIT example.
+
+## BT-131 discrepancies and proposed options
+
+### Current behavior in 0.5.0
+
+BT-131 is the invoice line net amount. The [conversion check](../src/pax.XRechnung.NET/Cii/ZugferdXmlWriter.Checks.cs)
+requires the declared amount to match the following calculation exactly.
+
+```text
+BT-131 = round to cents(quantity × net price / price base quantity)
+         + line charges − line allowances
+```
+
+For example, [UBL 03.01a](../src/pax.XRechnung.NET.tests/Resources/standard/03.01a-INVOICE_ubl.xml)
+declares EUR 48.33 on line 3.3. The stated price of EUR 0.1973 per day
+multiplied by 245 days gives EUR 48.3385, which rounds to EUR 48.34.
+UBL import succeeds, but the one-cent difference blocks CII export.
+The same check runs on CII import, where a mismatch returns diagnostics
+without a mapped invoice.
+
+Recalculating the affected lines directly from the source XML using `decimal`
+reproduced every reported discrepancy. The check reads decimal values from
+the XML model and uses [exact arithmetic](../src/pax.XRechnung.NET/Invoicing/ExactInvoiceAmount.cs)
+until rounding to cents. The check runs independently of the DTOs, so the
+change from `double` to `decimal` in the DTOs leaves these results unchanged.
+
+### Options for a future release
+
+- **Preserve declared amounts with a warning.** For conversion of existing
+  invoices, offer a mode that keeps the declared prices, quantities, line
+  amounts and totals unchanged. Report the line ID, declared amount,
+  calculated amount and difference on both CII import and export. Keep
+  strict checking available and require it for newly generated invoices.
+- **Limit warnings to one cent per line.** This narrower option would cover
+  the three UBL examples blocked by BT-131 and KoSIT CII `03.04a`.
+  The six-cent discrepancy in `1_Teilrechnung` and the larger insurance
+  discrepancies would still block conversion and require source review.
+
+Under either option, retain source and target validation and all other
+conversion checks. Never infer a discount or silently recalculate totals.
+Before counting a case as supported, test that strict mode still rejects it,
+that the warning identifies each affected line, and that the validated
+round-trip preserves the original business terms.
 
 ## Combined release checks
 
