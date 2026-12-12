@@ -218,6 +218,8 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             xml.AllowanceCharges = details.AllowanceCharges;
         }
 
+        if (smallBusiness)
+            xml.SellerParty.Party.PartyLegalEntity.CompanyLegalForm ??= smallBusinessText;
         if (!includeTotals) return xml;
 
         // An imported invoice is a declaration, not a request for a new calculation.
@@ -239,12 +241,12 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
         {
             if (details?.TaxTotals.Count > 0)
                 throw new InvalidOperationException("Supply LegalMonetaryTotal with declared TaxTotals.");
-            CalculateTotals(xml, smallBusiness);
+            CalculateTotals(xml, smallBusiness ? smallBusinessText : details?.ExemptionReason);
         }
         return xml;
     }
 
-    private static void CalculateTotals(XmlInvoice xml, bool smallBusiness)
+    private static void CalculateTotals(XmlInvoice xml, string? exemptionReason)
     {
         Amount Money(decimal value) => new() { Value = value, CurrencyID = xml.DocumentCurrencyCode };
 
@@ -268,13 +270,11 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
                     Id = new() { Content = group.Key.Id },
                     Percent = rate,
                     TaxScheme = new() { Id = new() { Content = group.Key.Scheme } },
-                    ExemptionReason = smallBusiness && group.Key.Id == "E" ? smallBusinessText : null
+                    ExemptionReason = group.Key.Id == "E" ? exemptionReason : null
                 }
             });
         }
 
-        if (smallBusiness)
-            xml.SellerParty.Party.PartyLegalEntity.CompanyLegalForm ??= smallBusinessText;
 
         var lineTotal = xml.InvoiceLines.Sum(line => line.LineExtensionAmount.Value);
         var allowances = xml.AllowanceCharges.Where(a => !a.ChargeIndicator).Sum(a => a.AllowanceAmount.Value);

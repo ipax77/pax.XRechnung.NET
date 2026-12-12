@@ -49,6 +49,36 @@ public sealed class SemanticInvoiceTests
     }
 
     [TestMethod]
+    public void ExemptDraftPreservesBreakdownAcrossBindings()
+    {
+        var draft = Draft();
+        var exempt = new InvoiceVat { CategoryCode = "E", ExemptionReason = "Exempt supply" };
+        foreach (var line in draft.Lines) line.Vat = exempt;
+        draft.DocumentAdjustments.Clear();
+        draft.DocumentAdjustments.Add(new() { Vat = exempt, Amount = 2m, Reason = "Discount" });
+        var snapshot = Build(draft);
+        foreach (var target in new[] { InvoiceTargets.XRechnung.V302.Ubl,
+            InvoiceTargets.Zugferd.V233.En16931, InvoiceTargets.Zugferd.V26.En16931 })
+        {
+            var invoice = RoundTrip(snapshot, target);
+            Assert.AreEqual(snapshot.Totals, invoice.Totals);
+            var vat = invoice.TaxTotals.Single().Subtotals.Single();
+            Assert.AreEqual(0m, vat.TaxAmount.Value);
+            Assert.AreEqual("E", vat.TaxCategory.Id.Content);
+            Assert.AreEqual(exempt.ExemptionReason, vat.TaxCategory.ExemptionReason);
+        }
+        foreach (var invalid in new[] { exempt with { ExemptionReason = null }, exempt with { Rate = 1 },
+            exempt with { ExemptionReason = "Conflicting" }, exempt with { CategoryCode = "Z" },
+            exempt with { CategoryCode = "S", Rate = 19 }, RichInvoiceSamples.Vat(0) })
+        {
+            draft.Lines[0].Vat = invalid;
+            Assert.IsNull(draft.Calculate().Model);
+        }
+        var legacy = RichInvoiceSamples.MixedVat();
+        Assert.IsNull(InvoiceCalculator.Calculate(legacy with { Lines = [legacy.Lines[0] with { Vat = exempt }] }).Invoice);
+    }
+
+    [TestMethod]
     public void SameCalculationAcrossTargetsAndLegacyContract()
     {
         var draft = Draft();

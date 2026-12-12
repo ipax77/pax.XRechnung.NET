@@ -21,6 +21,17 @@ internal static class FormCalculation
         try
         {
             var fields = UblMapper.FromXml(new InvoiceAnnotationMapper().MapFields(data, includeTotals: false));
+            var reason = data.ExemptionReason;
+            if (form == null && data is { GlobalTaxCategory: "S", GlobalTax: 0 })
+                reason = InvoiceAnnotationMapper.SmallBusinessReason;
+            if (form != null)
+            {
+                var exempt = form.Original.TaxTotals.SelectMany(t => t.Subtotals)
+                    .SingleOrDefault(t => t.TaxCategory.Id.Content == "E")?.TaxCategory;
+                if (exempt?.ExemptionReasonCode != null)
+                    return Failure("TaxTotals", "Reconcile a coded exemption explicitly.");
+                reason = exempt?.ExemptionReason;
+            }
             var draft = new InvoiceDraft
             {
                 Number = fields.Number, IssueDate = fields.IssueDate, DueDate = fields.DueDate,
@@ -37,7 +48,7 @@ internal static class FormCalculation
             }
 
             foreach (var adjustment in fields.Adjustments)
-                draft.DocumentAdjustments.Add(Adjustment(adjustment, fields.CurrencyCode));
+                draft.DocumentAdjustments.Add(Adjustment(adjustment, fields.CurrencyCode, reason));
             foreach (var line in fields.Lines)
             {
                 if (line.PriceDetails.PriceBaseQuantity is { Value: not 1m } || line.PriceDetails.AllowanceCharge != null ||
@@ -47,10 +58,10 @@ internal static class FormCalculation
                 {
                     Id = line.Id.Content, Name = line.Item.Name, Quantity = line.InvoicedQuantity.Value,
                     UnitCode = line.InvoicedQuantity.UnitCode ?? "", UnitPrice = line.PriceDetails.PriceAmount.Value,
-                    Vat = Vat(line.Item.ClassifiedTaxCategory)
+                    Vat = Vat(line.Item.ClassifiedTaxCategory, reason)
                 };
                 foreach (var adjustment in line.Allowances)
-                    input.Adjustments.Add(Adjustment(adjustment, fields.CurrencyCode));
+                    input.Adjustments.Add(Adjustment(adjustment, fields.CurrencyCode, reason));
                 draft.Lines.Add(input);
             }
             var calculation = draft.Calculate();
@@ -81,11 +92,11 @@ internal static class FormCalculation
         CountryCode = party.PostalAddress.Country.IdentificationCode
     };
 
-    private static InvoiceVat Vat(TaxCategory tax) => tax.TaxScheme.Id.Content == "VAT" && tax.Percent is { } rate
-        ? new() { CategoryCode = tax.Id.Content, Rate = rate }
+    private static InvoiceVat Vat(TaxCategory tax, string? reason) => tax.TaxScheme.Id.Content == "VAT" && tax.Percent is { } rate
+        ? new() { CategoryCode = tax.Id.Content, Rate = rate, ExemptionReason = tax.Id.Content == "E" ? reason : null }
         : throw new NotSupportedException("Supply an explicit VAT category and rate.");
 
-    private static InvoiceAdjustmentInput Adjustment(Adjustment adjustment, string currency)
+    private static InvoiceAdjustmentInput Adjustment(Adjustment adjustment, string currency, string? reason)
     {
         if (adjustment.AllowanceAmount.CurrencyCode != currency || adjustment.AllowancePercentage != null ||
             adjustment.AllowanceBaseAmount != null)
@@ -93,7 +104,7 @@ internal static class FormCalculation
         return new()
         {
             IsCharge = adjustment.ChargeIndicator, Reason = adjustment.AllowanceReason ?? adjustment.AllowanceReasonCode ?? "",
-            Amount = adjustment.AllowanceAmount.Value, Vat = adjustment.TaxCategory == null ? null : Vat(adjustment.TaxCategory)
+            Amount = adjustment.AllowanceAmount.Value, Vat = adjustment.TaxCategory == null ? null : Vat(adjustment.TaxCategory, reason)
         };
     }
 }

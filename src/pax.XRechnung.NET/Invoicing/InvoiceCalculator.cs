@@ -77,6 +77,8 @@ public static class InvoiceCalculator
                     return Failure(errors);
             }
 
+            if (buckets.Keys.Count(vat => vat.CategoryCode == "E") > 1)
+                return Failure([new("INV-EXEMPTION", "TaxTotals", "Use one exemption reason for all exempt supplies.") { Term = "BT-120" }]);
             var breakdown = new List<InvoiceVatBreakdown>();
             currentPath = "DocumentAdjustments";
             foreach (var (vat, basis) in buckets.OrderBy(pair => pair.Key.CategoryCode, StringComparer.Ordinal).ThenBy(pair => pair.Key.Rate))
@@ -85,7 +87,7 @@ public static class InvoiceCalculator
                     errors.Add(new("INV-TAX-BASE", currentPath,
                         FormattableString.Invariant($"Allowances exceed the taxable base for VAT {vat.CategoryCode} at {vat.Rate}%. Reduce allowances in this VAT group.")));
                 var tax = ExactInvoiceAmount.Multiply(basis, vat.Rate).DivideBy100().RoundToCents();
-                breakdown.Add(new(vat.CategoryCode, vat.Rate, basis, tax));
+                breakdown.Add(new(vat.CategoryCode, vat.Rate, basis, tax) { ExemptionReason = vat.ExemptionReason });
             }
             if (errors.Count != 0)
                 return Failure(errors);
@@ -159,11 +161,11 @@ public static class InvoiceCalculator
                     !CodeListRepository.IsValidCode("UN_ECE_Recommendation_N_20", line.UnitCode) &&
                     !CodeListRepository.IsValidCode("UN_ECE_Recommendation_N_21", line.UnitCode))
                     errors.Add(new("INV-CODE", path + ".UnitCode", "Supply a unit from UNECE Recommendation 20 or 21."));
-                Vat(line.Vat, path + ".Vat", errors);
-                Adjustments(line.Adjustments, path + ".Adjustments", line.Vat, false, errors);
+                Vat(line.Vat, path + ".Vat", errors, legacy);
+                Adjustments(line.Adjustments, path + ".Adjustments", line.Vat, false, errors, legacy);
             }
         }
-        Adjustments(input.DocumentAdjustments, "DocumentAdjustments", null, true, errors);
+        Adjustments(input.DocumentAdjustments, "DocumentAdjustments", null, true, errors, legacy);
     }
 
     private static void Party(InvoiceParty? party, string path, bool seller, List<InvoiceDiagnostic> errors, bool legacy)
@@ -216,16 +218,20 @@ public static class InvoiceCalculator
             errors.Add(new("INV-BIC", "Payment.Bic", "Supply an 8- or 11-character BIC, or omit it."));
     }
 
-    private static void Vat(InvoiceVat? vat, string path, List<InvoiceDiagnostic> errors)
+    private static void Vat(InvoiceVat? vat, string path, List<InvoiceDiagnostic> errors, bool legacy)
     {
         if (vat is null)
             errors.Add(new("INV-REQUIRED", path, "Supply an explicit VAT category and rate."));
-        else if (vat.CategoryCode != "S" || vat.Rate <= 0 || vat.Rate > 100)
-            errors.Add(new("INV-UNSUPPORTED-VAT", path, "This version supports standard-rated VAT (S) with a rate above 0 and at most 100. Exemption, zero-rate and reverse-charge cases are not supported."));
+        else if (!legacy && vat is { CategoryCode: "E", Rate: 0 })
+            Text(vat.ExemptionReason, path + ".ExemptionReason", errors, required: true);
+        else if (vat.CategoryCode != "S" || vat.Rate <= 0 || vat.Rate > 100 || vat.ExemptionReason != null)
+            errors.Add(new("INV-UNSUPPORTED-VAT", path, legacy
+                ? "InvoiceInput requires standard VAT (S) above 0 and at most 100."
+                : "Use standard VAT (S) above 0 and at most 100, or exempt VAT (E) with zero rate and a reason."));
     }
 
     private static void Adjustments(IReadOnlyList<InvoiceAdjustmentInput>? adjustments, string path,
-        InvoiceVat? lineVat, bool document, List<InvoiceDiagnostic> errors)
+        InvoiceVat? lineVat, bool document, List<InvoiceDiagnostic> errors, bool legacy)
     {
         if (adjustments is null)
         {
@@ -246,7 +252,7 @@ public static class InvoiceCalculator
             MonetaryRange(adjustment.Amount, itemPath + ".Amount", errors);
             Text(adjustment.Reason, itemPath + ".Reason", errors, required: true);
             if (document)
-                Vat(adjustment.Vat, itemPath + ".Vat", errors);
+                Vat(adjustment.Vat, itemPath + ".Vat", errors, legacy);
             else if (adjustment.Vat is not null && adjustment.Vat != lineVat)
                 errors.Add(new("INV-ADJUSTMENT-VAT", itemPath + ".Vat", "A line adjustment must use the same VAT as its line; omit VAT here to inherit it."));
         }

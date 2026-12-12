@@ -31,7 +31,9 @@ Use `InvoiceReader.ValidateTarget(xml, target)` to check XML without mapping. A 
 
 Populate an `InvoiceDraft` with a number, `DateOnly` issue date, currency, parties and lines with explicit VAT. Quantities and unit prices can be blank during editing. Supply optional payment instructions, adjustments and a prepayment as needed. Call `draft.Calculate()` to freeze one snapshot, or `draft.Export(target)` for one output. `CalculatedInvoice.ToModel()` adapts a legacy calculation without repeating it.
 
-Draft calculations cover standard positive VAT rates, fixed adjustments, net prices per unit, two-decimal monetary totals and an optional credit transfer. Imported declarations support a broader range. A missing buyer reference can pass calculation and still block an XRechnung export. A negative unit price or a separately declared VAT-inclusive price requires the 2.6 Extended target.
+Draft calculations cover standard positive VAT rates, exempt VAT, fixed adjustments, net prices per unit, two-decimal monetary totals and an optional credit transfer. For exempt lines and document adjustments use `new InvoiceVat { CategoryCode = "E", Rate = 0, ExemptionReason = "…" }` with the same reason throughout the invoice. The reason is written on the VAT breakdown (BT-120). Zero-rated VAT is a separate category and remains outside draft scope. The legacy `InvoiceInput` calculator still requires positive standard VAT.
+
+On a new annotated form, use `GlobalTaxCategory = "E"`, `GlobalTax = 0` and `ExemptionReason`. The existing small-business default (`S` and zero on an undeclared form) is retained. Imported declarations support a broader range. A missing buyer reference can pass calculation and still block an XRechnung export. A negative unit price or a separately declared VAT-inclusive price requires the 2.6 Extended target.
 
 ```csharp
 var edit = InvoiceForms.Open(invoice);
@@ -40,7 +42,7 @@ edit.BuyerReferences.Add(new("customer-123"));
 var changed = edit.Build();
 ```
 
-Use `InvoiceForms.OpenBase` for the plain DTO, or `InvoiceForms.Open(original, mapper.FromXml, mapper.ToXml)` for a custom mapper. Keep the form and original together. Standalone legacy projection via `InvoiceForms.ToLegacy` rejects unrepresentable fields. A form that normalizes the source can safely update references and losslessly mapped supporting documents. Other changes require a faithful projection. Never submit the detached DTO alone as a replacement for the original snapshot.
+Use `InvoiceForms.OpenBase` for the plain DTO, or `InvoiceForms.Open(original, mapper.FromXml, mapper.ToXml)` for a custom mapper. Keep the form and original together. Use `Build(restoredData)` after restoring an edited form against its original source. Standalone legacy projection via `InvoiceForms.ToLegacy` rejects unrepresentable fields. `InvoiceForms.FromLegacy` detaches an existing XML model without validation. A form that normalizes the source can safely update references, losslessly mapped notes and supporting documents. Other changes require a faithful projection. Never submit the detached DTO alone as a replacement for the original snapshot.
 
 Use `InvoiceForms.Calculate(data)` for a new annotated form without declarations. On an existing annotated form, use `Build()` for consistent declarations or explicitly request `Recalculate()` for supported financial edits. Check the returned diagnostics. The original and editable data remain unchanged on failure. The old DTOs retain their `DateTime` contracts. Calendar date mapping never applies a time-zone offset.
 

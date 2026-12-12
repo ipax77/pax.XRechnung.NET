@@ -19,11 +19,18 @@ public static partial class ZugferdXmlWriter
     public static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice) => SerializeUtf8(invoice, Guideline);
 
     /// <summary>Write a calculated Comfort invoice without a UBL intermediate.</summary>
-    public static byte[] SerializeModelUtf8(InvoiceModel invoice)
+    public static byte[] SerializeModelUtf8(InvoiceModel invoice) =>
+        SerializeModelUtf8(invoice, InvoiceTargets.Zugferd.V233.En16931);
+
+    /// <summary>Preview an EN16931 CII invoice with release-specific conversion checks and no XML validation.</summary>
+    public static byte[] SerializeModelUtf8(InvoiceModel invoice, InvoiceTarget target)
     {
-        var issues = InvoiceMetadata.For(InvoiceTargets.Zugferd.V233.En16931).Check(invoice);
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Format != InvoiceFormat.ZugferdEn16931)
+            throw new ArgumentException("Select a ZUGFeRD EN16931 release.", nameof(target));
+        var issues = InvoiceMetadata.For(target).Check(invoice);
         if (issues.Count > 0) throw new NotSupportedException(issues[0].Message);
-        return WriteChecked(invoice, Guideline);
+        return WriteChecked(invoice, target.SpecificationId);
     }
 
     internal static byte[] SerializeUtf8(XmlModels.XmlInvoice invoice, string guideline)

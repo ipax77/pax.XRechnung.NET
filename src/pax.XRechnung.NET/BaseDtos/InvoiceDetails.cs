@@ -5,6 +5,10 @@ namespace pax.XRechnung.NET.BaseDtos;
 /// <summary>Header and declared totals shared by the default and annotated DTOs.</summary>
 public abstract class InvoiceDetails
 {
+    /// <summary>BT-120 for new invoices with exempt VAT. Imports keep the declared breakdown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExemptionReason { get; set; }
+
     /// <summary>True when the imported invoice had no BG-16. Older JSON retains its payment instruction.</summary>
     public bool OmitPaymentInstructions { get; set; }
 

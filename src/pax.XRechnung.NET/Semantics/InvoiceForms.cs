@@ -11,6 +11,10 @@ namespace pax.XRechnung.NET;
 /// <summary>Adapters for legacy DTOs. Keep the original declarations outside the mutable form.</summary>
 public static class InvoiceForms
 {
+    /// <summary>Detach an already mapped legacy invoice without recalculating or validating its declarations.</summary>
+    public static InvoiceModel FromLegacy(XmlInvoice invoice) =>
+        UblMapper.FromXml(invoice ?? throw new ArgumentNullException(nameof(invoice)));
+
     /// <summary>Compute totals for a new annotated form using the draft arithmetic.</summary>
     public static InvoiceModelResult Calculate(InvoiceAnnotationDto data)
     {
@@ -90,13 +94,17 @@ public sealed class InvoiceForm<T> where T : IInvoiceBaseDto
     /// <summary>Complete BT-10 collection for editors that support more than the legacy scalar.</summary>
     public List<BuyerReference> BuyerReferences { get; }
 
-    public InvoiceModelResult Build()
+    public InvoiceModelResult Build() => Build(Data);
+
+    /// <summary>Apply a restored form to this original using the same baseline and reconciliation checks.</summary>
+    public InvoiceModelResult Build(T data)
     {
+        ArgumentNullException.ThrowIfNull(data);
         try
         {
-            if (Data is InvoiceDetails { LegalMonetaryTotal: null })
+            if (data is InvoiceDetails { LegalMonetaryTotal: null })
                 return Reject("Totals", "Restore the declared totals before saving an imported invoice.");
-            var edited = UblMapper.FromXml(map(Data));
+            var edited = UblMapper.FromXml(map(data));
             var references = BuyerReferences.ToInvoiceValues();
             if (!edited.BuyerReferences.Equals(baseline.BuyerReferences))
             {
@@ -112,6 +120,11 @@ public sealed class InvoiceForm<T> where T : IInvoiceBaseDto
             // even if round-tripping the entire form would normalize unrelated business information.
             var result = Original with { BuyerReferences = references };
             var unchanged = baseline with { BuyerReferences = edited.BuyerReferences };
+            if (!edited.Notes.Equals(baseline.Notes) && baseline.Notes.Equals(Original.Notes))
+            {
+                result = result with { Notes = edited.Notes };
+                unchanged = unchanged with { Notes = edited.Notes };
+            }
             if (!edited.Documents.Equals(baseline.Documents))
             {
                 if (!Original.Documents.Equals(baseline.Documents))
@@ -121,7 +134,7 @@ public sealed class InvoiceForm<T> where T : IInvoiceBaseDto
             }
             if (edited == unchanged) return new(result, []);
             if (baseline != Original)
-                return Reject("$", "The form omits or normalizes original declarations. Only reference and document edits are safe.");
+                return Reject("$", "The form omits or normalizes original declarations. Only lossless reference, note and document edits are safe.");
 
             var financial = edited.CurrencyCode != baseline.CurrencyCode || edited.Totals != baseline.Totals ||
                 !edited.Lines.Equals(baseline.Lines) || !edited.TaxTotals.Equals(baseline.TaxTotals) ||

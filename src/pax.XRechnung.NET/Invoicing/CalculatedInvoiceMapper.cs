@@ -51,7 +51,7 @@ public static class CalculatedInvoiceMapper
                 {
                     TaxableAmount = Money(tax.TaxableAmount, currency),
                     TaxAmount = Money(tax.TaxAmount, currency),
-                    TaxCategory = MapVat(tax.CategoryCode, tax.Rate)
+                    TaxCategory = MapVat(tax.CategoryCode, tax.Rate) with { ExemptionReason = tax.ExemptionReason }
                 }).ToInvoiceValues()
             }],
             Totals = new MonetaryTotals

@@ -32,7 +32,11 @@ public sealed record CalculatedInvoiceLine(InvoiceLineInput Input, decimal NetAm
 /// <param name="Rate">VAT percentage.</param>
 /// <param name="TaxableAmount">Sum of rounded lines and document adjustments in this category/rate.</param>
 /// <param name="TaxAmount">Taxable amount times rate, rounded to two decimals.</param>
-public sealed record InvoiceVatBreakdown(string CategoryCode, decimal Rate, decimal TaxableAmount, decimal TaxAmount);
+public sealed record InvoiceVatBreakdown(string CategoryCode, decimal Rate, decimal TaxableAmount, decimal TaxAmount)
+{
+    /// <summary>BT-120 for exempt supplies.</summary>
+    public string? ExemptionReason { get; init; }
+}
 
 /// <summary>Invoice totals, all rounded to two decimals.</summary>
 /// <param name="LineNetTotal">Sum of rounded line net amounts.</param>
