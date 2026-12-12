@@ -42,10 +42,9 @@ public class XmlItem
     public XmlItemIdentification? StandardIdentifier { get; set; }
 
     /// <summary>
-    /// Klassifizierungskennungen des Postens (0..*).
+    /// Catalogue identifier.
     /// </summary>
     [XmlElement("CatalogueItemIdentification", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
-    [SpecificationId("BT-158")]
     public XmlItemIdentification? CatalogueItemIdentification { get; set; }
 
     /// <summary>
@@ -54,11 +53,18 @@ public class XmlItem
     [XmlElement("OriginCountry", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
     [SpecificationId("BT-159")]
     public XmlCountry? CountryOfOrigin { get; set; }
+
+    /// <summary>Item classifications with their code lists.</summary>
+    [XmlElement("CommodityClassification", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    [SpecificationId("BT-158")]
+    public List<XmlCommodityClassification> CommodityClassifications { get; set; } = [];
+
     /// <summary>
     /// Eine Gruppe von Informationselementen, die Informationen über die für die betreffende Rechnungsposition
     /// geltende Umsatzsteuer enthalten.
     /// </summary>
     [XmlElement("ClassifiedTaxCategory", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    [SpecificationId("BG-30")]
     public XmlTaxCategory ClassifiedTaxCategory { get; set; } = new();
     /// <summary>
     /// Liste von Attributen für die Unterposition (0..*).
@@ -88,4 +94,28 @@ public class XmlItemIdentification
     /// </summary>
     [XmlElement("BarcodeSymbologyID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     public Identifier? BarcodeSymbologyId { get; set; }
+}
+/// <summary>Item classification (BT-158).</summary>
+public class XmlCommodityClassification
+{
+    /// <summary>Classification code and list metadata.</summary>
+    [XmlElement("ItemClassificationCode", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
+    public XmlItemClassificationCode ItemClassificationCode { get; set; } = new();
+}
+
+/// <summary>Classification code from a specified list.</summary>
+public class XmlItemClassificationCode
+{
+    /// <summary>Classification identifier.</summary>
+    [XmlText]
+    public string Content { get; set; } = string.Empty;
+
+    /// <summary>Classification scheme.</summary>
+    [XmlAttribute("listID")]
+    [CodeList("UNTDID_7143")]
+    public string ListId { get; set; } = string.Empty;
+
+    /// <summary>Optional scheme version.</summary>
+    [XmlAttribute("listVersionID")]
+    public string? ListVersionId { get; set; }
 }

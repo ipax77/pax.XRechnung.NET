@@ -22,7 +22,7 @@ public interface IInvoiceLineBaseDto
 /// <summary>
 /// Invoice Line
 /// </summary>
-public partial class InvoiceLineBaseDto : IInvoiceLineBaseDto
+public partial class InvoiceLineBaseDto : InvoiceLineDetails, IInvoiceLineBaseDto
 {
     /// <summary>
     /// Eindeutige Bezeichnung für die betreffende Rechnungsposition.
@@ -36,7 +36,11 @@ public partial class InvoiceLineBaseDto : IInvoiceLineBaseDto
     /// <summary>
     /// Die Menge zu dem in der betreffenden Zeile in Rechnung gestellten Einzelposten (Waren oder Dienstleistungen).
     /// </summary>
-    public double Quantity { get; set; }
+    public double Quantity
+    {
+        get => (double)ExactQuantity;
+        set => ExactQuantity = (decimal)value;
+    }
     /// <summary>
     /// Quantity unitCode UN_ECE_Recommendation_N_20_3
     /// </summary>
@@ -44,7 +48,11 @@ public partial class InvoiceLineBaseDto : IInvoiceLineBaseDto
     /// <summary>
     /// Net price per unit.
     /// </summary>
-    public double UnitPrice { get; set; }
+    public double UnitPrice
+    {
+        get => (double)ExactUnitPrice;
+        set => ExactUnitPrice = (decimal)value;
+    }
 
     // InvoicePeriod
     /// <summary>
@@ -66,7 +74,7 @@ public partial class InvoiceLineBaseDto : IInvoiceLineBaseDto
     /// </summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>
-    /// Total net amount for this line (Quantity × UnitPrice).
+    /// Declared or calculated net amount for this line.
     /// </summary>
-    public double LineTotal => Math.Round(Quantity * UnitPrice, 2);
+    public double LineTotal => (double)NetAmount;
 }

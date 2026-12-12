@@ -1,6 +1,5 @@
 namespace pax.XRechnung.NET.XmlModels;
 
-using pax.XRechnung.NET.Attributes;
 using System.Xml.Serialization;
 
 /// <summary>
@@ -9,9 +8,8 @@ using System.Xml.Serialization;
 public class XmlPartyIdentificationType
 {
     /// <summary>
-    /// Id
+    /// Party identifier or SEPA creditor identifier (BT-90).
     /// </summary>
     [XmlElement("ID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BT-84")]
     public Identifier Id { get; set; } = new();
 }

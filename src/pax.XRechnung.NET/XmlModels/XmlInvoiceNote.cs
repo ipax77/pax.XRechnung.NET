@@ -1,4 +1,4 @@
-﻿using pax.XRechnung.NET.Attributes;
+using pax.XRechnung.NET.Attributes;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -12,7 +12,7 @@ public class XmlInvoiceNote
     /// <summary>
     /// Der Betreff für den nachfolgenden Textvermerk zur Rechnung.
     /// </summary>
-    [XmlElement("SubjectCode", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
+    [XmlIgnore]
     [SpecificationId("BT-21")]
     [CodeList("UNTDID_4451")]
     public string? SubjectCode { get; set; }
@@ -22,7 +22,20 @@ public class XmlInvoiceNote
     ///   Anmerkung: Im Falle einer bereits fakturierten Rechnung kann hier z. B. der Grund der Korrektur angegeben 
     ///   werden.
     /// </summary>
-    [XmlElement("Note", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BT-21")]
+    [XmlIgnore]
+    [SpecificationId("BT-22")]
     public string Note { get; set; } = string.Empty;
+    /// <summary>Raw UBL note, including an optional three-letter subject.</summary>
+    [XmlText]
+    public string Content
+    {
+        get => string.IsNullOrEmpty(SubjectCode) ? Note : $"#{SubjectCode}#{Note}";
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            SubjectCode = value is ['#', _, _, _, '#', ..] && value[1..4].All(char.IsAsciiLetter)
+                ? value[1..4] : null;
+            Note = SubjectCode is null ? value : value[5..];
+        }
+    }
 }

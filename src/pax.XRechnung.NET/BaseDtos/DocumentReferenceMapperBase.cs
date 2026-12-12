@@ -19,10 +19,16 @@ public abstract class DocumentReferenceMapperBase<T> where T : IDocumentReferenc
         {
             Id = xmlDoc.Id.Content,
             DocumentDescription = xmlDoc.DocumentDescription ?? string.Empty,
-            MimeCode = xmlDoc.Attachment?.EmbeddedDocumentBinaryObject.MimeCode ?? string.Empty,
-            FileName = xmlDoc.Attachment?.EmbeddedDocumentBinaryObject.FileName ?? string.Empty,
-            Content = xmlDoc.Attachment?.EmbeddedDocumentBinaryObject.Content ?? string.Empty,
+            MimeCode = xmlDoc.Attachment?.EmbeddedDocumentBinaryObject?.MimeCode ?? string.Empty,
+            FileName = xmlDoc.Attachment?.EmbeddedDocumentBinaryObject?.FileName ?? string.Empty,
+            Content = xmlDoc.Attachment?.EmbeddedDocumentBinaryObject?.Content ?? string.Empty,
         };
+        if (dto is DocumentReferenceDetails details)
+        {
+            details.DocumentTypeCode = xmlDoc.DocumentTypeCode;
+            details.SchemeIdentifier = xmlDoc.Id.SchemeIdentifier;
+            details.ExternalReference = xmlDoc.Attachment?.ExternalReference;
+        }
         return dto;
     }
 
@@ -34,13 +40,18 @@ public abstract class DocumentReferenceMapperBase<T> where T : IDocumentReferenc
     public virtual XmlAdditionalDocumentReference ToXml(IDocumentReferenceBaseDto docDto)
     {
         ArgumentNullException.ThrowIfNull(docDto);
+        var details = docDto as DocumentReferenceDetails;
+        bool embedded = !string.IsNullOrEmpty(docDto.Content) || !string.IsNullOrEmpty(docDto.FileName)
+            || !string.IsNullOrEmpty(docDto.MimeCode);
         return new()
         {
-            Id = new() { Content = docDto.Id },
+            Id = new() { Content = docDto.Id, SchemeIdentifier = details?.SchemeIdentifier },
+            DocumentTypeCode = details?.DocumentTypeCode,
             DocumentDescription = string.IsNullOrEmpty(docDto.DocumentDescription) ? null : docDto.DocumentDescription,
-            Attachment = new()
+            Attachment = !embedded && details?.ExternalReference is null ? null : new()
             {
-                EmbeddedDocumentBinaryObject = new()
+                ExternalReference = details?.ExternalReference,
+                EmbeddedDocumentBinaryObject = !embedded ? null : new()
                 {
                     MimeCode = docDto.MimeCode,
                     FileName = docDto.FileName,

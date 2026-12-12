@@ -27,23 +27,23 @@ public interface IInvoiceBaseDto
 
 /// <summary>
 /// Base DTO for simplified XRechnung invoices.
-/// Supports a single currency and a single VAT category/scheme for all lines.
+/// Global tax settings are defaults for lines without explicit VAT.
 /// Amounts are expected to be net (exclusive of tax).
 /// </summary>
-public partial class InvoiceBaseDto : IInvoiceBaseDto
+public partial class InvoiceBaseDto : InvoiceDetails, IInvoiceBaseDto
 {
     /// <summary>
     /// Global tax category (e.g., "S" for Standard rate).
-    /// Applied to all invoice lines.
+    /// Used when line VAT is absent.
     /// </summary>
     public string GlobalTaxCategory { get; set; } = "S";
     /// <summary>
     /// Global tax scheme (e.g., "VAT").
-    /// Applied to all invoice lines.
+    /// Used when line VAT is absent.
     /// </summary>
     public string GlobalTaxScheme { get; set; } = "VAT";
     /// <summary>
-    /// Global tax used for all lines
+    /// Default tax rate for new lines
     /// </summary>
     public double GlobalTax { get; set; } = 19.0;
     /// <summary>
@@ -101,10 +101,6 @@ public partial class InvoiceBaseDto : IInvoiceBaseDto
     /// Payment terms note
     /// </summary>
     public string PaymentTermsNote { get; set; } = string.Empty;
-    /// <summary>
-    /// Final payable amount
-    /// </summary>
-    public double PayableAmount { get; set; }
     /// <summary>
     /// Invoice lines
     /// </summary>

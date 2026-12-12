@@ -1,4 +1,4 @@
-using System.Xml;
+using pax.XRechnung.NET.Attributes;
 using System.Xml.Serialization;
 
 namespace pax.XRechnung.NET.XmlModels;
@@ -32,6 +32,7 @@ public class XmlPeriod
     /// DescriptionCode
     /// </summary>
     [XmlElement("DescriptionCode", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
+    [SpecificationId("BT-8")]
     public string? DescriptionCode { get; set; }
     /// <summary>
     /// Description

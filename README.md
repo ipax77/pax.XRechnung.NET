@@ -106,6 +106,54 @@ dotnet add package pax.XRechnung.NET
 
 ## Usage
 
+### Read and edit a standard XRechnung UBL Invoice
+
+Validate the incoming XML string before deserialization. The local validator runs
+the schema and bundled Schematron rules. It also checks BR-CO-25 for positive
+balances, rejects symbol-only delivery postcodes under BR-DE-12 and reports
+`INV-EMAIL` for invalid EM endpoints. The postcode check does not verify a postal
+directory or country-specific formats. Inspect warnings even when `IsValid` is true.
+
+```csharp
+var validation = await XmlInvoiceValidator.ValidateSchematron(xmlText);
+if (!validation.IsValid) throw new InvalidDataException("Invalid input invoice.");
+
+using var reader = new StringReader(xmlText);
+var invoice = (XmlInvoice)new XmlSerializer(typeof(XmlInvoice)).Deserialize(reader)!;
+var mapper = new InvoiceMapper();
+var dto = mapper.FromXml(invoice);
+dto.BuyerParty.BuyerReference = "updated-reference";
+var output = XmlInvoiceWriter.Serialize(mapper.ToXml(dto));
+var result = await XmlInvoiceValidator.ValidateSchematron(output);
+```
+
+The default and annotated DTOs keep declared amounts. For example, an invoice
+paid in full retains its prepayment and zero balance after a reference edit.
+
+| Data | XML model | Built-in DTOs |
+|---|---|---|
+| Notes | `Notes` | `Note` and `AdditionalNotes` retain the raw subject prefixes. `XmlInvoiceNote.Content` can parse and format them. |
+| Endpoints and registrations | `Party.EndpointId`, `Party.PartyTaxSchemes` | `EndpointId`, `PartyTaxSchemes`, `CompanyIdScheme`, `ContactName`. For new DTOs without an endpoint the mapper uses the contact email with scheme EM. |
+| Orders, periods and parties | `OrderReference`, `BillingReferences`, `InvoicePeriod`, `Delivery`, `PayeeParty`, `TaxRepresentativeParty` | Same names and types. Each preceding invoice has its own optional date. |
+| Payments | `PaymentInstructions` | `PaymentMeans` and `AdditionalPaymentMeans`. Card details and mandates are separate from transfer accounts. |
+| VAT and totals | `TaxTotals`, `LegalMonetaryTotal` | Same names and types. These include accounting currency VAT, prepayments and rounding. |
+| Lines | `PriceDetails`, `Allowances`, `Item` | `ExactQuantity`, `ExactUnitPrice`, `PriceBaseQuantity`, `PriceDiscount`, `Allowances`, `ClassifiedTaxCategory`, `CommodityClassifications` and `Attributes`. |
+| Supporting documents and objects | `AdditionalDocumentReferences`, line `DocumentReference` | Type code 130 identifies an invoiced object. Attachments can carry an external reference or embedded base64 content with filename and MIME type. |
+
+For a **new DTO**, leave `LegalMonetaryTotal` and `TaxTotals` unset or empty for
+calculation. Line VAT overrides the global defaults. The separate `InvoiceCalculator`
+API covers type 380, transfer code 30, positive standard VAT rates and fixed
+adjustments. It requires a due date, street and seller VAT ID.
+
+For **financial edits to an imported DTO**, update the declared amounts and VAT
+breakdown together. Changing quantity or price clears the declared line net
+amount. Clear or update `LineExtensionAmount` yourself after changing a price
+base or line adjustments. Export checks the line sum, balance and document
+currency against the declared totals. Always validate the resulting XML.
+Some nested UBL objects are shared by the mapper. Keep the original XML for
+archival use, unknown elements and exact formatting. Persist concrete DTOs
+to retain the extra fields beyond the original interfaces.
+
 **Validate XML schema**
 ```csharp
     var xmlText = "<Invoice>...</invoice>";

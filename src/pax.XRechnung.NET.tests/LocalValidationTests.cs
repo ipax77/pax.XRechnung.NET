@@ -10,10 +10,10 @@ public sealed class LocalValidationTests
     private static readonly XNamespace Cbc = XmlInvoiceWriter.CommonBasicComponents;
     private static readonly XNamespace Cac = XmlInvoiceWriter.CommonAggregateComponents;
 
-    private static XDocument Invoice()
+    private static XDocument Invoice(string sample = "01.01a")
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(
-            "pax.XRechnung.NET.tests.Resources.standard.01.01a-INVOICE_ubl.xml")!;
+            $"pax.XRechnung.NET.tests.Resources.standard.{sample}-INVOICE_ubl.xml")!;
         return XDocument.Load(stream);
     }
 
@@ -156,5 +156,103 @@ public sealed class LocalValidationTests
             Assert.AreEqual(i % 2 == 0, results[i].IsValid, results[i].Error);
             Assert.AreEqual(i % 2 != 0, results[i].Validations.Any(m => m.Code == "BR-DE-15"));
         }
+    }
+
+    [TestMethod]
+    public async Task PositiveBalanceRequiresPaymentTermsOrDueDate()
+    {
+        var xml = Invoice();
+        xml.Descendants(Cac + "PaymentTerms").Remove();
+        var missing = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsFalse(missing.IsValid);
+        var message = missing.Validations.Single(m => m.Code == "BR-CO-25");
+        Assert.AreEqual("error", message.RuleSeverity);
+        Assert.IsNotNull(message.Path);
+
+        xml.Root!.Element(Cbc + "IssueDate")!.AddAfterSelf(new XElement(Cbc + "DueDate", "2016-05-04"));
+        Assert.IsTrue((await XmlInvoiceValidator.ValidateSchematron(xml.ToString())).IsValid);
+    }
+
+    [TestMethod]
+    [DataRow("02.03a")]
+    [DataRow("03.01a")]
+    public async Task NonpositiveBalanceDoesNotRequireTerms(string sample)
+    {
+        var xml = Invoice(sample);
+        xml.Descendants(Cac + "PaymentTerms").Remove();
+        xml.Descendants(Cbc + "DueDate").Remove();
+        var result = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(result.IsValid, result.Error);
+        Assert.IsFalse(result.Validations.Any(m => m.Code == "BR-CO-25"));
+    }
+
+    [TestMethod]
+    public async Task ChecksDeliveryPostcodePresenceAndPlaceholder()
+    {
+        var xml = Invoice("02.01a");
+        var postcode = xml.Descendants(Cac + "DeliveryLocation").Descendants(Cbc + "PostalZone").Single();
+        postcode.Value = "???";
+        var placeholder = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsFalse(placeholder.IsValid);
+        Assert.IsTrue(placeholder.Validations.Any(m => m.Code == "BR-DE-12"));
+        postcode.Remove();
+        var missing = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsFalse(missing.IsValid);
+        Assert.IsTrue(missing.Validations.Any(m => m.Code == "BR-DE-11"));
+    }
+
+    [TestMethod]
+    public async Task ChecksEmailEndpointsSeparatelyFromContacts()
+    {
+        var xml = Invoice();
+        foreach (var endpoint in xml.Descendants(Cbc + "EndpointID")) endpoint.Value = "Example GmbH";
+        var invalid = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsFalse(invalid.IsValid);
+        Assert.AreEqual(2, invalid.Validations.Count(m => m.Code == "INV-EMAIL"));
+        xml.Descendants(Cbc + "EndpointID").Remove();
+        var missing = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(missing.Validations.Any(m => m.Code == "PEPPOL-EN16931-R010"));
+        Assert.IsTrue(missing.Validations.Any(m => m.Code == "PEPPOL-EN16931-R020"));
+    }
+
+    [TestMethod]
+    public async Task CorrectedInvoiceWithoutReferenceIsAWarning()
+    {
+        var xml = Invoice();
+        xml.Root!.Element(Cbc + "InvoiceTypeCode")!.Value = "384";
+        var missing = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(missing.IsValid);
+        Assert.AreEqual("warning", missing.Validations.Single(m => m.Code == "BR-DE-26").RuleSeverity);
+        xml.Root.Element(Cbc + "BuyerReference")!.AddAfterSelf(new XElement(Cac + "BillingReference",
+            new XElement(Cac + "InvoiceDocumentReference", new XElement(Cbc + "ID", "previous"))));
+        var present = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(present.IsValid);
+        Assert.IsFalse(present.Validations.Any(m => m.Code == "BR-DE-26"));
+    }
+
+    [TestMethod]
+    public async Task SkontoRequiresTerminatingLineBreak()
+    {
+        var xml = Invoice();
+        var terms = xml.Descendants(Cac + "PaymentTerms").Single().Element(Cbc + "Note")!;
+        terms.Value = "#SKONTO#TAGE=10#PROZENT=2.00#";
+        var invalid = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(invalid.Validations.Any(m => m.Code == "BR-DE-18"));
+        terms.Value += "\n";
+        var valid = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(valid.IsValid, valid.Error);
+    }
+
+    [TestMethod]
+    public async Task NonstandardSubstitutesRemainWarnings()
+    {
+        var xml = Invoice();
+        xml.Descendants(Cbc + "StreetName").First().AddAfterSelf(new XElement(Cbc + "BlockName", "Third"));
+        xml.Descendants(Cbc + "PaymentMeansCode").Single().AddAfterSelf(new XElement(Cbc + "InstructionNote", "Transfer"));
+        xml.Descendants(Cac + "InvoiceLine").First().Element(Cbc + "ID")!.AddAfterSelf(new XElement(Cbc + "UUID", "object"));
+        var result = await XmlInvoiceValidator.ValidateSchematron(xml.ToString());
+        Assert.IsTrue(result.IsValid, result.Error);
+        foreach (var code in new[] { "UBL-CR-153", "UBL-CR-515", "UBL-CR-681" })
+            Assert.AreEqual("warning", result.Validations.Single(m => m.Code == code).RuleSeverity);
     }
 }

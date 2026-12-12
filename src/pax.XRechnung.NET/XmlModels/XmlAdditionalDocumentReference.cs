@@ -16,6 +16,11 @@ public class XmlAdditionalDocumentReference
     [XmlElement("ID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-122")]
     public Identifier Id { get; set; } = new();
+
+    /// <summary>130 identifies an invoiced object (BT-18 or BT-128).</summary>
+    [XmlElement("DocumentTypeCode", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
+    public string? DocumentTypeCode { get; set; }
+
     /// <summary>
     /// Eine Beschreibung der rechnungsbegründenden Unterlage
     /// </summary>

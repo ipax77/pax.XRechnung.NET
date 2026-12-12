@@ -16,11 +16,10 @@ public class XmlAllowanceCharge
     [XmlElement("ChargeIndicator", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     public bool ChargeIndicator { get; set; }
     /// <summary>
-    /// Code für den Grund des Nachlasses (optional).
+    /// UNTDID 5189 for allowances, UNTDID 7161 for charges.
     /// </summary>
     [XmlElement("AllowanceChargeReasonCode", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-140")]
-    [CodeList("UNTDID_5189")]
     public string? AllowanceReasonCode { get; set; }
     /// <summary>
     /// Textbeschreibung des Grundes für den Nachlass (optional).
@@ -34,6 +33,10 @@ public class XmlAllowanceCharge
     [XmlElement("MultiplierFactorNumeric", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-138")]
     public decimal? AllowancePercentage { get; set; }
+
+    /// <summary>Omit absent percentages for fixed amounts.</summary>
+    public bool ShouldSerializeAllowancePercentage() => AllowancePercentage.HasValue;
+
     /// <summary>
     /// Der Nachlassbetrag ohne Umsatzsteuer (erforderlich).
     /// </summary>

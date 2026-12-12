@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
+using System.Net.Mail;
 using System.Xml;
 using System.Xml.Linq;
 using System.Xml.Schema;
@@ -67,6 +68,7 @@ internal static class InvoiceLocalValidator
                 }
             }
 
+            CheckInvoiceTerms(root, messages);
             var result = new InvoiceValidationResult(messages);
             result.Conformity = "XRechnung 3.0.2; KoSIT configuration 2026-08-31; EN16931 1.3.16; XRechnung Schematron 2.6.0";
             result.Evaluation = result.IsValid ? "The document conforms to the supported XRechnung profile." : "The document contains validation errors.";
@@ -75,6 +77,50 @@ internal static class InvoiceLocalValidator
         catch (Exception ex)
         {
             return new InvoiceValidationResult { Error = ex.Message, IsValid = false };
+        }
+    }
+
+    // Supplement the pinned stylesheets without changing the vendored rules or their severities.
+    private static void CheckInvoiceTerms(XmlElement invoice, List<ValidationMessage> messages)
+    {
+        const string cbc = XmlInvoiceWriter.CommonBasicComponents;
+        const string cac = XmlInvoiceWriter.CommonAggregateComponents;
+        var amount = invoice["LegalMonetaryTotal", cac]?["PayableAmount", cbc]?.InnerText;
+        if (decimal.TryParse(amount, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign |
+                NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var due)
+            && due > 0 && invoice["DueDate", cbc] is null
+            && string.IsNullOrWhiteSpace(invoice["PaymentTerms", cac]?["Note", cbc]?.InnerText)
+            && !messages.Exists(m => m.Code == "BR-CO-25"))
+        {
+            AddError("BR-CO-25", "/ubl:Invoice",
+                "A positive amount due (BT-115) requires a due date (BT-9) or payment terms (BT-20).");
+        }
+
+        var postcode = invoice["Delivery", cac]?["DeliveryLocation", cac]?["Address", cac]?["PostalZone", cbc]?.InnerText;
+        // BR-DE-11 covers absence. Do not impose a German postal format on international deliveries.
+        if (!string.IsNullOrWhiteSpace(postcode) && !postcode.Any(char.IsLetterOrDigit))
+            AddError("BR-DE-12", "/ubl:Invoice/cac:Delivery/cac:DeliveryLocation/cac:Address/cbc:PostalZone",
+                "The delivery postcode (BT-78) cannot consist solely of punctuation or symbols.");
+
+        foreach (var party in new[] { "AccountingSupplierParty", "AccountingCustomerParty" })
+        {
+            var endpoint = invoice[party, cac]?["Party", cac]?["EndpointID", cbc];
+            if (endpoint?.GetAttribute("schemeID") != "EM") continue;
+            var value = endpoint.InnerText;
+            if (!MailAddress.TryCreate(value, out var address) || address.Address != value || value.Any(char.IsWhiteSpace))
+                AddError("INV-EMAIL", $"/ubl:Invoice/cac:{party}/cac:Party/cbc:EndpointID",
+                    "An EM endpoint must contain a plain email address.");
+        }
+
+        void AddError(string code, string path, string description)
+        {
+            var text = $"[{code}] {description}";
+            messages.Add(new ValidationMessage(new XmlSchemaException(text), text, XmlSeverityType.Error)
+            {
+                Code = code,
+                Path = path,
+                RuleSeverity = "error"
+            });
         }
     }
 

@@ -17,13 +17,6 @@ public class XmlInvoiceLine
     public Identifier Id { get; set; } = new();
 
     /// <summary>
-    /// UUID. Eine vom Verkäufer angegebene Kennung für ein Objekt, auf das sich die Rechnungsposition bezieht.
-    /// </summary>
-    [XmlElement("UUID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
-    [SpecificationId("BT-128")]
-    public string? ObjectIdentifier { get; set; }
-
-    /// <summary>
     /// Ein Textvermerk, der unstrukturierte Informationen enthält, die für die Rechnungsposition maßgeblich sind.
     /// </summary>
     [XmlElement("Note", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
@@ -53,6 +46,7 @@ public class XmlInvoiceLine
     /// Eine Gruppe von Informationselementen, die Informationen über den für die Rechnungsposition maßgeblichen Abrechnungszeitraum enthalten.
     /// </summary>
     [XmlElement("InvoicePeriod", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    [SpecificationId("BG-26")]
     public XmlPeriod? InvoicePeriod { get; set; }
     /// <summary>
     /// Eine vom Erwerber ausgegebene Kennung für eine referenzierte Position einer Bestellung/eines Auftrags.
@@ -61,17 +55,30 @@ public class XmlInvoiceLine
     [SpecificationId("BT-132")]
     public XmlOrderLineReference? OrderLineReference { get; set; }
 
-    /// <summary>
-    /// Eine Gruppe von Informationselementen, die Informationen über die für die betreffende Rechnungsposition geltenden Nachlässe enthalten.
-    /// </summary>
+    /// <summary>Invoiced object reference, type 130.</summary>
+    [XmlElement("DocumentReference", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    [SpecificationId("BT-128")]
+    public XmlAdditionalDocumentReference? DocumentReference { get; set; }
+
+    /// <summary>Value of the line object identifier (BT-128).</summary>
+    [XmlIgnore]
+    public string? ObjectIdentifier
+    {
+        get => DocumentReference?.DocumentTypeCode == "130" ? DocumentReference.Id.Content : null;
+        set => DocumentReference = value is null ? null : new()
+        {
+            Id = new() { Content = value, SchemeIdentifier = DocumentReference?.Id.SchemeIdentifier },
+            DocumentTypeCode = "130"
+        };
+    }
+
+    /// <summary>Line allowances (BG-27) and charges (BG-28).</summary>
     [XmlElement("AllowanceCharge", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
-    [SpecificationId("BG-27")]
     public List<XmlAllowanceCharge> Allowances { get; set; } = [];
     /// <summary>
     /// TaxTotal
     /// </summary>
     [XmlElement("TaxTotal", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
-    [SpecificationId("BG-30")]
     public XmlTaxTotal? TaxTotal { get; set; }
     /// <summary>
     ///  Eine Gruppe von Informationselementen, die Informationen über die in Rechnung gestellten Waren und

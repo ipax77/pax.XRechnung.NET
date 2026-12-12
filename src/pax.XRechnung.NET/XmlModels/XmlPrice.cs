@@ -22,4 +22,7 @@ public class XmlPrice
     [XmlElement("BaseQuantity", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-149")]
     public Quantity? PriceBaseQuantity { get; set; }
+    /// <summary>Price discount (BT-147) and gross price (BT-148).</summary>
+    [XmlElement("AllowanceCharge", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
+    public XmlAllowanceCharge? AllowanceCharge { get; set; }
 }

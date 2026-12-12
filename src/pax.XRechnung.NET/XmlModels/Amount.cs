@@ -19,4 +19,6 @@ public class Amount
     /// </summary>
     [XmlAttribute("currencyID")]
     public string CurrencyID { get; set; } = string.Empty;
+
+    internal Amount Copy() => (Amount)MemberwiseClone();
 }

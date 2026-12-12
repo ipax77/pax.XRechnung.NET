@@ -20,11 +20,16 @@ public class XmlTaxCategory
     /// </summary>
     [XmlElement("Percent", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     [SpecificationId("BT-119")]
-    public decimal Percent { get; set; } = 19;
+    public decimal? Percent { get; set; }
+
+    /// <summary>Omit an absent rate, including on outside-scope lines.</summary>
+    public bool ShouldSerializePercent() => Percent.HasValue;
+
     /// <summary>
     /// Exemption Reason Code
     /// </summary>
     [XmlElement("TaxExemptionReasonCode", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
+    [SpecificationId("BT-121")]
     public Code? ExemptionReasonCode { get; set; }
     /// <summary>
     /// Exemption Reason (e.g. „Kein Ausweis von Umsatzsteuer, da Kleinunternehmer gemäß § 19UStG“)

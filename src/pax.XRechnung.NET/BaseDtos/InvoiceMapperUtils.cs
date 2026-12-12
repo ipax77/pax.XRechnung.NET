@@ -15,16 +15,14 @@ public static class InvoiceMapperUtils
     /// <returns></returns>
     public static XmlPeriod? GetXmlPeriod(DateTime? startDate, DateTime? endDate)
     {
-        if (startDate is null || endDate is null)
+        if (startDate is null && endDate is null)
         {
             return null;
         }
         return new()
         {
-            StartDate = new DateOnly(startDate.Value.Year, startDate.Value.Month, startDate.Value.Day),
-            StartTime = new TimeOnly(startDate.Value.Hour, startDate.Value.Minute, startDate.Value.Second),
-            EndDate = new DateOnly(endDate.Value.Year, endDate.Value.Month, endDate.Value.Day),
-            EndTime = new TimeOnly(endDate.Value.Hour, endDate.Value.Minute, endDate.Value.Second),
+            StartDate = startDate.HasValue ? DateOnly.FromDateTime(startDate.Value) : null,
+            EndDate = endDate.HasValue ? DateOnly.FromDateTime(endDate.Value) : null,
         };
     }
 
@@ -68,7 +66,7 @@ public static class InvoiceMapperUtils
     /// <returns></returns>
     public static string? GetNullableString(string? value)
     {
-        if (string.IsNullOrEmpty(value))
+        if (string.IsNullOrWhiteSpace(value))
         {
             return null;
         }

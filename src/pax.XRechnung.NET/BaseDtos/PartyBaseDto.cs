@@ -25,7 +25,7 @@ public interface IPartyBaseDto
 /// <summary>
 /// Seller / Buyer Party
 /// </summary>
-public class PartyBaseDto : IPartyBaseDto
+public class PartyBaseDto : PartyDetails, IPartyBaseDto
 {
     /// <summary>
     /// Website
@@ -36,7 +36,7 @@ public class PartyBaseDto : IPartyBaseDto
     /// </summary>
     public string? LogoReferenceId { get; set; }
     /// <summary>
-    /// Name
+    /// Optional trading name.
     /// </summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>
@@ -68,11 +68,7 @@ public class PartyBaseDto : IPartyBaseDto
     /// </summary>
     public string RegistrationName { get; set; } = string.Empty;
     /// <summary>
-    /// VAT number or company tax ID.
-    /// </summary>
-    public string TaxId { get; set; } = string.Empty;
-    /// <summary>
-    /// Umsatzsteuer Id
+    /// Legal registration number.
     /// </summary>
     public string? CompanyId { get; set; }
     /// <summary>

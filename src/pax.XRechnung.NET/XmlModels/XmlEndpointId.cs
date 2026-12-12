@@ -21,7 +21,7 @@ public class XmlEndpointId
     /// </summary>
     [XmlAttribute("schemeID")]
     [SpecificationId("BT-34")]
-    [CodeList("ICD")]
+    [CodeList("EAS")]
     public string? SchemeId { get; set; }
 
 }

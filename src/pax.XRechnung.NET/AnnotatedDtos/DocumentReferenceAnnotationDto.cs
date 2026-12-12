@@ -6,7 +6,7 @@ namespace pax.XRechnung.NET.AnnotatedDtos;
 /// <summary>
 /// Additional Document Reference
 /// </summary>
-public class DocumentReferenceAnnotationDto : IDocumentReferenceBaseDto
+public class DocumentReferenceAnnotationDto : DocumentReferenceDetails, IDocumentReferenceBaseDto
 {
     /// <summary>
     /// Id
@@ -20,17 +20,14 @@ public class DocumentReferenceAnnotationDto : IDocumentReferenceBaseDto
     /// <summary>
     /// Mime Code - e.g. application/pdf
     /// </summary>
-    [Required]
     public string MimeCode { get; set; } = string.Empty;
     /// <summary>
     /// FileName
     /// </summary>
-    [Required]
     public string FileName { get; set; } = string.Empty;
     /// <summary>
     /// Content as base64 encoded string
     /// </summary>
-    [Required]
     public string Content { get; set; } = string.Empty;
 }
 
