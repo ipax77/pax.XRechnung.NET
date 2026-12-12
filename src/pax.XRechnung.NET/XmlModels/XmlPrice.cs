@@ -25,4 +25,8 @@ public class XmlPrice
     /// <summary>Price discount (BT-147) and gross price (BT-148).</summary>
     [XmlElement("AllowanceCharge", Namespace = XmlInvoiceWriter.CommonAggregateComponents)]
     public XmlAllowanceCharge? AllowanceCharge { get; set; }
+
+    /// <summary>CII gross price when supplied without a discount. UBL expresses gross price through BaseAmount.</summary>
+    [XmlIgnore]
+    public Amount? GrossPrice { get; set; }
 }

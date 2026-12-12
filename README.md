@@ -9,6 +9,7 @@
 - ✅ **Validation**: Ensure XML invoices conform to XRechnung 3.0.2 schema and Schematron rules.
 - 🔁 **Mapping**: Convert XML invoices into strongly typed DTOs.
 - 🧾 **Generation**: Create compliant XML invoices from C# objects.
+- Read and write [ZUGFeRD / Factur-X EN16931 CII](#zugferd-import-and-export) with the same invoice model.
 
 
 ## Getting started
@@ -18,7 +19,8 @@
 The additive `pax.XRechnung.NET.Invoicing` API accepts decimal business inputs,
 explicit per-line VAT and fixed line/document adjustments, and calculates one
 immutable snapshot for UBL, CII and PDF generation. The original simplified API
-remains available. CII and QuestPDF live in separate integration projects.
+remains available. The core package includes the CII reader and writer. The
+calculated generation adapter and QuestPDF renderer live in integration projects.
 See the [stage-2 API and reproducible generation probe](tools/Invoice.GenerationProbe/README.md)
 for supported cases, validation diagnostics, sample inputs and commands.
 
@@ -295,8 +297,36 @@ var result = await XmlInvoiceValidator.ValidateSchematron(
         : new Uri(config.SchematronValidationUri));
 ```
 
-This library change does not modify BeInX's export flow. That flow currently
-skips Schematron validation when no server URL is configured.
+## ZUGFeRD import and export
+
+Version 0.5.0 adds native CII conversion to the existing NuGet package.
+Use `pax.XRechnung.NET` and `pax.XRechnung.NET.XmlModels` for these APIs.
+
+```csharp
+var read = ZugferdXmlReader.Read(File.ReadAllText("factur-x.xml"));
+if (!read.IsSuccess)
+{
+    Console.Error.WriteLine(read.Validation.Error);
+    foreach (var finding in read.Validation.Validations)
+        Console.Error.WriteLine($"{finding.Code} {finding.Path} {finding.Message}");
+    foreach (var issue in read.Diagnostics)
+        Console.Error.WriteLine($"{issue.Path} {issue.Message}");
+    return;
+}
+
+XmlInvoice invoice = read.Invoice!;
+Console.WriteLine(invoice.LegalMonetaryTotal.PayableAmount.Value);
+var xml = ZugferdXmlWriter.Serialize(invoice);
+if (ZugferdXmlValidator.Validate(xml).IsValid)
+    File.WriteAllText("checked.xml", xml);
+```
+
+For a DTO use `mapper.ToXml(dto)`. For a calculated snapshot use
+`UblInvoiceGenerator.Map(snapshot)`. Pass the resulting model to
+`ZugferdXmlWriter.CheckConversion(invoice)` to inspect limitations before
+calling `Serialize` or `SerializeUtf8`. Both reject inconsistent or unsupported
+declarations with `NotSupportedException`. Validate the resulting XML before
+using it. See the [mapping and conversion limits](docs/zugferd-mapping.md).
 
 ## ZUGFeRD XML validation (EN16931 / Comfort)
 
@@ -347,7 +377,13 @@ Server start:
 
 # ChangeLog
 
-<details open="open"><summary>v0.4.0</summary>
+<details open="open"><summary>v0.5.0</summary>
+
+>- Add native EN16931 CII import and export through `XmlInvoice`, including mixed VAT, adjustments, price bases, prepayments and rounding. Report conversion limitations separately from XML validation.
+
+</details>
+
+<details><summary>v0.4.0</summary>
 
 >- **Breaking change** — `XmlTaxCategory.Percent` is now `decimal?`. An omitted VAT rate stays absent. Set the rate explicitly when required.
 >- Preserve declared totals, prepayments, rounding, VAT breakdowns and exact line prices when editing imported XRechnung 3.0.2 UBL invoices. The built-in DTO mappers reject inconsistent line sums or balances on export.

@@ -1,0 +1,158 @@
+using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
+using pax.XRechnung.NET.XmlModels;
+using static pax.XRechnung.NET.CiiNames;
+
+namespace pax.XRechnung.NET;
+
+internal sealed partial class CiiReader
+{
+    private XmlInvoiceLine Line(XElement line)
+    {
+        var document = Required(line, Ram + "AssociatedDocumentLineDocument");
+        var agreement = Required(line, Ram + "SpecifiedLineTradeAgreement");
+        var delivery = Required(line, Ram + "SpecifiedLineTradeDelivery");
+        var settlement = Required(line, Ram + "SpecifiedLineTradeSettlement");
+        var totals = Required(settlement, Ram + "SpecifiedTradeSettlementLineMonetarySummation");
+        var order = IdentifierOf(agreement.Element(Ram + "BuyerOrderReferencedDocument"), "LineID");
+        return new()
+        {
+            Id = IdentifierOf(document, "LineID") ?? throw new FormatException("Missing line identifier."),
+            Note = document.Element(Ram + "IncludedNote") is { } note ? Note(note) : null,
+            Item = Product(Required(line, Ram + "SpecifiedTradeProduct"), Required(settlement, Ram + "ApplicableTradeTax")),
+            OrderLineReference = order == null ? null : new() { LineId = order },
+            PriceDetails = Price(agreement),
+            InvoicedQuantity = QuantityOf(Required(delivery, Ram + "BilledQuantity")),
+            InvoicePeriod = Period(settlement),
+            Allowances = settlement.Elements(Ram + "SpecifiedTradeAllowanceCharge").Select(Adjustment).ToList(),
+            LineExtensionAmount = Money(totals, "LineTotalAmount"),
+            BuyerAccountingReference = Optional(settlement.Element(Ram + "ReceivableSpecifiedTradeAccountingAccount"), "ID")
+        };
+    }
+
+    private XmlItem Product(XElement item, XElement tax) => new()
+    {
+        Name = Text(item, "Name"), Description = Optional(item, "Description"),
+        StandardIdentifier = IdentifierOf(item, "GlobalID") is { } global ? new() { Id = global } : null,
+        BuyersIdentifier = IdentifierOf(item, "BuyerAssignedID") is { } buyer ? new() { Id = buyer } : null,
+        SellersIdentifier = IdentifierOf(item, "SellerAssignedID") is { } seller ? new() { Id = seller } : null,
+        ClassifiedTaxCategory = Tax(tax),
+        CountryOfOrigin = Optional(item.Element(Ram + "OriginTradeCountry"), "ID") is { } country
+            ? new() { IdentificationCode = country } : null,
+        Attributes = item.Elements(Ram + "ApplicableProductCharacteristic").Select(a =>
+            new XmlItemAttributes { Name = Text(a, "Description"), Value = Text(a, "Value") }).ToList(),
+        CommodityClassifications = item.Elements(Ram + "DesignatedProductClassification")
+            .Select(c => Required(c, Ram + "ClassCode")).Select(c => new XmlCommodityClassification
+            {
+                ItemClassificationCode = new()
+                {
+                    Content = Value(c), ListId = (string?)c.Attribute("listID") ?? "",
+                    ListVersionId = (string?)c.Attribute("listVersionID")
+                }
+            }).ToList()
+    };
+
+    private XmlPrice Price(XElement agreement)
+    {
+        var net = Required(agreement, Ram + "NetPriceProductTradePrice");
+        var price = new XmlPrice
+        {
+            PriceAmount = Money(net, "ChargeAmount"),
+            PriceBaseQuantity = net.Element(Ram + "BasisQuantity") is { } basis ? QuantityOf(basis) : null
+        };
+        if (agreement.Element(Ram + "GrossPriceProductTradePrice") is not { } gross) return price;
+        if (gross.Element(Ram + "BasisQuantity") is { } grossBasis)
+        {
+            var quantity = QuantityOf(grossBasis);
+            if (quantity.Value != (price.PriceBaseQuantity?.Value ?? 1m) ||
+                quantity.UnitCode != price.PriceBaseQuantity?.UnitCode)
+                throw new NotSupportedException("Differing gross and net price bases are unsupported.");
+        }
+        var amount = Money(gross, "ChargeAmount");
+        if (gross.Element(Ram + "AppliedTradeAllowanceCharge") is { } discount)
+        {
+            price.AllowanceCharge = Adjustment(discount);
+            if (price.AllowanceCharge.AllowanceBaseAmount is { } declared && declared.Value != amount.Value)
+                throw new NotSupportedException("Price allowance basis differs from the gross price.");
+            price.AllowanceCharge.AllowanceBaseAmount = amount;
+        }
+        else price.GrossPrice = amount;
+        return price;
+    }
+
+    private XmlAllowanceCharge Adjustment(XElement e) => new()
+    {
+        ChargeIndicator = XmlConvert.ToBoolean(Value(Required(Required(e, Ram + "ChargeIndicator"), Udt + "Indicator"))),
+        AllowancePercentage = Number(e, "CalculationPercent"),
+        AllowanceBaseAmount = OptionalMoney(e, "BasisAmount"), AllowanceAmount = Money(e, "ActualAmount"),
+        AllowanceReason = Optional(e, "Reason"), AllowanceReasonCode = Optional(e, "ReasonCode"),
+        TaxCategory = e.Element(Ram + "CategoryTradeTax") is { } tax ? Tax(tax) : null
+    };
+
+    private XmlTaxCategory Tax(XElement tax) => new()
+    {
+        Id = new() { Content = Text(tax, "CategoryCode") }, Percent = Number(tax, "RateApplicablePercent"),
+        TaxScheme = new() { Id = new() { Content = Text(tax, "TypeCode") } },
+        ExemptionReason = Optional(tax, "ExemptionReason"),
+        ExemptionReasonCode = Optional(tax, "ExemptionReasonCode") is { } code ? new() { Content = code } : null
+    };
+
+    private string Note(XElement note)
+    {
+        var parsed = new XmlInvoiceNote { Note = Text(note, "Content"), SubjectCode = Optional(note, "SubjectCode") };
+        if (new XmlInvoiceNote { Content = parsed.Content }.SubjectCode != parsed.SubjectCode)
+            throw new NotSupportedException("The note cannot be represented unambiguously using the #subject# convention.");
+        return parsed.Content;
+    }
+
+    private XmlPeriod? Period(XElement parent) => parent.Element(Ram + "BillingSpecifiedPeriod") is { } period
+        ? new() { StartDate = Date(period, "StartDateTime"), EndDate = Date(period, "EndDateTime") } : null;
+
+    private XmlDate? Date(XElement? parent, string name)
+    {
+        if (parent?.Element(Ram + name) is not { } date) return null;
+        var text = Required(date, Udt + "DateTimeString");
+        if ((string?)text.Attribute("format") != "102")
+            throw new NotSupportedException($"Unsupported date format in {name}.");
+        return new() { Value = DateOnly.ParseExact(Value(text), "yyyyMMdd", CultureInfo.InvariantCulture) };
+    }
+
+    private Identifier? IdentifierOf(XElement? parent, string name) =>
+        parent?.Element(Ram + name) is { } id ? Identifier(id) : null;
+    private Identifier Identifier(XElement id) => new() { Content = Value(id), SchemeIdentifier = (string?)id.Attribute("schemeID") };
+    private Quantity QuantityOf(XElement q) => new() { Value = DecimalValue(q), UnitCode = (string?)q.Attribute("unitCode") };
+    private Amount? OptionalMoney(XElement parent, string name) => parent.Element(Ram + name) == null ? null : Money(parent, name);
+    private Amount Money(XElement parent, string name)
+    {
+        var element = Required(parent, Ram + name);
+        return new() { Value = DecimalValue(element), CurrencyID = (string?)element.Attribute("currencyID") ?? currency };
+    }
+
+    private decimal? Number(XElement parent, string name) => parent.Element(Ram + name) is { } e ? DecimalValue(e) : null;
+
+    private decimal DecimalValue(XElement e)
+    {
+        var raw = Value(e).Trim();
+        var value = XmlConvert.ToDecimal(raw);
+        // Decimal.Parse can round excess fractional digits without throwing.
+        static string Normalize(string s)
+        {
+            var unsigned = s.TrimStart('+', '-').TrimStart('0');
+            return unsigned.Contains('.', StringComparison.Ordinal) ? unsigned.TrimEnd('0').TrimEnd('.') : unsigned;
+        }
+        if (Normalize(raw) != Normalize(XmlConvert.ToString(value)))
+            throw new FormatException($"Loss of decimal precision in {e.Name.LocalName}.");
+        return value;
+    }
+
+    private static XElement Required(XElement parent, XName name) =>
+        parent.Element(name) ?? throw new FormatException($"Missing {parent.Name.LocalName}/{name.LocalName}.");
+    private string Text(XElement? parent, string name) => Optional(parent, name) ?? throw new FormatException($"Missing {name}.");
+    private string? Optional(XElement? parent, string name) => parent?.Element(Ram + name) is { } e ? Value(e) : null;
+    private string Value(XElement element)
+    {
+        consumed.Add(element);
+        return element.Value;
+    }
+}

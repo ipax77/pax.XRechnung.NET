@@ -14,10 +14,9 @@ public static class ZugferdXmlValidator
     private const string SchemaDirectory = "Schema/3. Factur-X_1.07.3_EN16931/";
     private const string StylesheetDirectory = SchemaDirectory + "_XSLT_EN16931/";
     private const string ResourceUri = "https://pax.invalid/zugferd/2.3.3/";
-    private const string GuidelineId = "urn:cen.eu:en16931:2017";
+    private const string GuidelineId = CiiNames.Guideline;
+    private const string CodeDbName = StylesheetDirectory + "FACTUR-X_EN16931_codedb.xml";
     private const string Conformity = "ZUGFeRD 2.3.3; Factur-X 1.07.3; EN16931 (Comfort)";
-    private static readonly XNamespace Rsm = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
-    private static readonly XNamespace Ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
     private static readonly XNamespace Svrl = "http://purl.oclc.org/dsdl/svrl";
     private static readonly Lazy<XmlSchemaSet> Schemas = new(CompileSchemas);
     private static readonly Lazy<CompiledRules> Rules = new(CompileRules);
@@ -25,9 +24,12 @@ public static class ZugferdXmlValidator
     /// <summary>Checks the XML schema and pinned profile business rules without network access.</summary>
     /// <param name="xmlText">The exact CII XML to validate.</param>
     /// <returns>Findings with original rule IDs, locations, and severity. Warnings do not invalidate XML.</returns>
+    public static InvoiceValidationResult Validate(string xmlText) => Validate(xmlText, out _);
+
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Parser, schema, and engine failures are reported through the result-based API.")]
-    public static InvoiceValidationResult Validate(string xmlText)
+    internal static InvoiceValidationResult Validate(string xmlText, out XmlDocument? validated)
     {
+        validated = null;
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(xmlText);
@@ -35,9 +37,9 @@ public static class ZugferdXmlValidator
             var document = new XmlDocument { XmlResolver = null };
             document.Load(reader);
             var root = document.DocumentElement;
-            if (root?.LocalName != "CrossIndustryInvoice" || root.NamespaceURI != Rsm.NamespaceName ||
-                root["ExchangedDocumentContext", Rsm.NamespaceName]?["GuidelineSpecifiedDocumentContextParameter", Ram.NamespaceName]?
-                    ["ID", Ram.NamespaceName]?.InnerText != GuidelineId)
+            if (root?.LocalName != "CrossIndustryInvoice" || root.NamespaceURI != CiiNames.Rsm.NamespaceName ||
+                root["ExchangedDocumentContext", CiiNames.Rsm.NamespaceName]?["GuidelineSpecifiedDocumentContextParameter", CiiNames.Ram.NamespaceName]?
+                    ["ID", CiiNames.Ram.NamespaceName]?.InnerText != GuidelineId)
             {
                 return new InvoiceValidationResult
                 {
@@ -74,6 +76,7 @@ public static class ZugferdXmlValidator
 
             var result = new InvoiceValidationResult(messages) { Conformity = Conformity };
             result.Evaluation = result.IsValid ? "The XML conforms to the supported ZUGFeRD profile." : "The XML contains validation errors.";
+            if (result.IsValid) validated = document;
             return result;
         }
         catch (Exception ex)
@@ -118,17 +121,28 @@ public static class ZugferdXmlValidator
         return schemas;
     }
 
+    // Keep conversion checks independent of the Saxon engine. The IDs are from the pinned EN16931 XSLT.
+    private static readonly Lazy<Dictionary<int, HashSet<string>>> ConversionCodes = new(() =>
+    {
+        using var stream = OpenResource(CodeDbName);
+        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        return XElement.Load(reader).Elements("cl").Where(e => (int)e.Attribute("id")! is 2 or 8 or 10 or 24)
+            .ToDictionary(e => (int)e.Attribute("id")!, e => e.Elements("enumeration")
+                .Select(v => v.Attribute("value")!.Value).ToHashSet(StringComparer.Ordinal));
+    });
+
+    internal static bool IsConversionCode(int list, string? code) => code != null && ConversionCodes.Value[list].Contains(code);
+
     private static CompiledRules CompileRules()
     {
         var processor = new Processor();
         processor.SetProperty("http://saxon.sf.net/feature/allow-external-functions", "false");
         processor.SetProperty("http://saxon.sf.net/feature/allowedProtocols", "");
-        const string codeDbName = StylesheetDirectory + "FACTUR-X_EN16931_codedb.xml";
-        using var codesStream = OpenResource(codeDbName);
+        using var codesStream = OpenResource(CodeDbName);
         using var codesReader = XmlReader.Create(codesStream,
-            new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }, ResourceUri + codeDbName);
+            new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }, ResourceUri + CodeDbName);
         var codes = processor.NewDocumentBuilder().Build(codesReader);
-        processor.SetResourceResolver(request => request.Uri == new Uri(ResourceUri + codeDbName)
+        processor.SetResourceResolver(request => request.Uri == new Uri(ResourceUri + CodeDbName)
             ? new NodeResource(codes)
             : throw new XmlException($"External resource access is disabled: {request.Uri}"), false);
         const string name = StylesheetDirectory + "FACTUR-X_EN16931.xslt";

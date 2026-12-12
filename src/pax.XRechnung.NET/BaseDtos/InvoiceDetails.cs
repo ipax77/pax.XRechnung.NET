@@ -194,6 +194,9 @@ public abstract class InvoiceLineDetails
     /// <summary>Gross price and discount already reflected in the net price.</summary>
     public XmlAllowanceCharge? PriceDiscount { get; set; }
 
+    /// <summary>CII gross price when supplied without a discount.</summary>
+    public Amount? GrossPrice { get; set; }
+
     /// <summary>Line allowances and charges.</summary>
     public List<XmlAllowanceCharge> Allowances { get; set; } = [];
 

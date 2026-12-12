@@ -8,7 +8,7 @@ All normative resources below were extracted directly from the publisher-hosted 
 
 Four XSDs are embedded: the EN16931 root plus its entire transitive xs:import/xs:include/xs:redefine dependency closure. The closure was traversed from the official root; it contains exactly the four XSDs listed below, with no additional dependencies elsewhere in the ZIP. The official _XSLT_EN16931 stylesheet and its code-list XML are the other two embedded runtime resources. The separate .sch and its source-side code list are packaged as untouched reference files, not used at runtime.
 
-No Mustangproject resources, code, test fixtures, or LICENSE/NOTICE files remain in this validation addition. The existing ZUGFeRD-csharp writer stays at Version23 / Comfort / CII. Its independent package license is unaffected.
+No Mustangproject resources, code, test fixtures, or LICENSE/NOTICE files remain in this validation addition. The native CII reader and writer use the same pinned EN16931 profile.
 
 ## Extraction paths and raw SHA-256
 

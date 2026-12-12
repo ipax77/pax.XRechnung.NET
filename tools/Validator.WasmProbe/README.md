@@ -1,5 +1,7 @@
 # Browser acceptance probe
 
+The 0.5.0 probe also reads the official CII example, serializes it, then validates and reads the generated CII again. The `ciiRoundTrip` case checks both VAT groups, the EUR 529.87 balance and the absence of payment instructions.
+
 ## Official ZUGFeRD acceptance, 2026-10-10
 
 The probe additionally uses the unchanged FeRD `EN16931_Einfach.xml` example

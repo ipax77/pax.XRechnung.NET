@@ -34,6 +34,7 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
             details.LineExtensionAmount = xmlLine.LineExtensionAmount.Value;
             details.PriceBaseQuantity = xmlLine.PriceDetails.PriceBaseQuantity;
             details.PriceDiscount = xmlLine.PriceDetails.AllowanceCharge;
+            details.GrossPrice = xmlLine.PriceDetails.GrossPrice;
             details.Allowances = xmlLine.Allowances;
             details.BuyerAccountingReference = xmlLine.BuyerAccountingReference;
             details.OrderLineReference = xmlLine.OrderLineReference;
@@ -80,7 +81,8 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
             {
                 PriceAmount = new() { Value = price, CurrencyID = currencyId },
                 PriceBaseQuantity = details?.PriceBaseQuantity,
-                AllowanceCharge = details?.PriceDiscount
+                AllowanceCharge = details?.PriceDiscount,
+                GrossPrice = details?.GrossPrice
             },
             InvoicePeriod = InvoiceMapperUtils.GetXmlPeriod(dtoLine.StartDate, dtoLine.EndDate),
             Allowances = details?.Allowances ?? [],

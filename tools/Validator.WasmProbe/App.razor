@@ -101,6 +101,13 @@
                 findings = validation.Validations.Select(m => new { m.Code, m.RuleSeverity, m.Path, m.Message }).ToArray()
             });
         }
+        var read = ZugferdXmlReader.Read(cii.ToString());
+        var roundTrip = read.Invoice is { } model
+            ? ZugferdXmlReader.Read(ZugferdXmlWriter.Serialize(model)) : null;
+        var preserved = roundTrip?.Invoice is { } mapped && mapped.PaymentInstructions.Count == 0
+            && mapped.TaxTotal.TaxSubTotal.Count == 2 && mapped.LegalMonetaryTotal.PayableAmount.Value == 529.87m;
+        passed &= preserved;
+        outputs.Add(new { name = "ciiRoundTrip", passed = preserved, diagnostics = read.Diagnostics });
         result = JsonSerializer.Serialize(new { passed, outputs }, new JsonSerializerOptions { WriteIndented = true });
     }
 }
