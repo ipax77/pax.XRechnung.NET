@@ -255,6 +255,7 @@ uses `http://localhost:8080` by default.
 >- Preserve project names, advice and billing references, direct debits, cards, multiple transfers, accounting VAT, tax points and object identifiers. Both supplied DTO families preserve absent payment instructions. Existing JSON defaults to the previous payment behavior.
 >- Keep independent price declarations and check line amounts with exact arithmetic. Conversion diagnostics identify unsupported terms separately from source validation.
 >- Add byte-preserving Factur-X extraction to the optional PDF integration. Core package dependencies are unchanged.
+>- Replace QuestPDF with [miPDFlib](https://github.com/Mibuw/miPDFlib) for rendering Factur-X PDFs in `pax.XRechnung.Pdf`.
 
 </details>
 
