@@ -348,6 +348,20 @@ and use the original tool directory.
 dotnet tool install pax.XRechnung.Mcp --prerelease --tool-path ./artifacts/invoice-tools
 ```
 
+### Create a sample PDF
+
+After installation, run this command from the repository root with Python 3.
+
+```sh
+python tools/Invoice.McpProbe/generate_pdf.py
+```
+
+The script starts `pax-invoice-mcp`, calls `generate_invoice` with
+[example-invoice.json](tools/Invoice.McpProbe/example-invoice.json) and prints
+the full path to `invoice.pdf`. Each run creates a new folder under
+`artifacts/invoices/host-files/`. To use your own invoice, append its JSON
+file path to the command. The sample uses the QuestPDF Community license.
+
 ### Build and verify a local preview
 
 Install Python 3 and the .NET 10 SDK (or a newer SDK plus the .NET 10 runtime).
