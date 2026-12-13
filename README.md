@@ -1,167 +1,173 @@
 ![NuGet Version](https://img.shields.io/nuget/v/pax.XRechnung.NET)
 [![.NET](https://github.com/ipax77/pax.XRechnung.NET/actions/workflows/dotnet.yml/badge.svg)](https://github.com/ipax77/pax.XRechnung.NET/actions/workflows/dotnet.yml)
 
-# Introduction
+# pax.XRechnung.NET
 
-**pax.XRechnung.NET** is a .NET library that helps validate, map, and generate [XRechnung](https://xeinkauf.de/xrechnung/) XML invoices, following [specification 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf).
+**0.5.0** lets you create, read, convert and validate [XRechnung](https://xeinkauf.de/xrechnung/)
+and ZUGFeRD / Factur-X XML invoices in .NET 10. Schema and Schematron validation
+run offline.
 
-## Features
-- ✅ **Validation**: Ensure XML invoices conform to XRechnung 3.0.2 schema and Schematron rules.
-- 🔁 **Mapping**: Convert XML invoices into strongly typed DTOs.
-- 🧾 **Generation**: Create compliant XML invoices from C# objects.
-- Read and write [XRechnung UBL and CII, ZUGFeRD Basic, EN16931 and Extended](#zugferd-import-and-export) with the same invoice model.
+## Handle Sample Invoice
 
+Install the package in a .NET 10 console project.
 
-## Semantic invoice API
+```sh
+dotnet add package pax.XRechnung.NET --version 0.5.0
+```
 
-The working tree adds `InvoiceDraft`, immutable `InvoiceModel` snapshots and
-versioned targets for XRechnung 3.0.2 and ZUGFeRD 2.3.3 and 2.6. Existing
-`InvoiceFormat` callers keep their previous versions. XRechnung 4.0 preview
-targets provide field checks only.
+Paste this example into `Program.cs`. It bills two hours at €50 each plus 19% VAT.
+`InvoiceDraft.Calculate()` computes the **€119.00** balance once. Both exports
+use the same immutable `InvoiceModel`.
 
 ```csharp
-var target = InvoiceTargets.Zugferd.V26.En16931;
-var read = InvoiceReader.ReadModel(xml, target);
-if (read.Model is { } invoice)
+using pax.XRechnung.NET;
+using pax.XRechnung.NET.Invoicing;
+
+var draft = new InvoiceDraft
 {
-    var exported = InvoiceWriter.Export(invoice, InvoiceTargets.XRechnung.V302.Ubl);
-    // Inspect exported.Diagnostics. XML is available only after successful validation.
-}
-```
-
-ZUGFeRD releases share profile identifiers. Specify a source release when
-reading CII or inspect `read.Candidates`. See the [API guide and mapping matrix](https://github.com/ipax77/pax.XRechnung.NET/blob/main/docs/semantic-invoices.md)
-for creation, editing and conversion limits. Extended support is partial.
-
-## Getting started
-
-### Rich invoice generation (POC)
-
-The additive `pax.XRechnung.NET.Invoicing` API accepts decimal business inputs,
-explicit per-line VAT and fixed line/document adjustments, and calculates one
-immutable snapshot for UBL, CII and PDF generation. The original simplified API
-remains available. The core package includes the CII reader and writer. The
-calculated generation adapter and QuestPDF renderer live in integration projects.
-See the [stage-2 API and reproducible generation probe](tools/Invoice.GenerationProbe/README.md)
-for supported cases, validation diagnostics, sample inputs and commands.
-
-The [local stdio MCP host](tools/Invoice.McpProbe/README.md) exposes
-`generate_invoice` and `validate_invoice`, returning structured diagnostics and
-retrievable XML, PDF, snapshot, and report resources. MCP dependencies live in a
-separate executable project. See its [verification results](tools/Invoice.McpProbe/RESULTS.md).
-
-### Invoice MCP CLI tool (preview)
-
-The [pax.XRechnung.Mcp package on NuGet](https://www.nuget.org/packages/pax.XRechnung.Mcp)
-installs the `pax-invoice-mcp` stdio server. Each tool version bundles its own
-invoice library. **0.1.0-preview.2** includes `pax.XRechnung.NET` **0.4.0** and
-adds UBL validation for positive balances without payment terms or a due date,
-symbol-only delivery postcodes, and invalid email endpoints. The MCP tool
-schemas are unchanged.
-
-Use the .NET 10 SDK or newer to install the latest published preview from
-NuGet.org. For an existing installation, replace `install` with `update`
-and use the original tool directory.
-
-```sh
-dotnet tool install pax.XRechnung.Mcp --prerelease --tool-path ./artifacts/invoice-tools
-```
-
-#### Build and verify a local preview
-
-Install the .NET 10 SDK (or a newer SDK plus the .NET 10 runtime), Python 3,
-and build the local package from this checkout:
-
-```sh
-python eng/verify-tool.py --output artifacts/tool-preview
-```
-
-The output directory must be new. This runs Release tests, packs the executable,
-checks package contents and notices, and exercises an isolated installation plus
-cold/warm `dnx` launches. Evidence and the `.nupkg` are retained in that directory.
-It neither publishes packages nor changes your global tool installation.
-The report records whether the source checkout contained uncommitted changes;
-a public release should be rebuilt from a clean, committed revision.
-
-To try that package with `dnx` (use an absolute output path):
-
-```sh
-dnx pax.XRechnung.Mcp@0.1.0-preview.2 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices --questpdf-license Community
-```
-
-On Windows, use a Windows absolute output path. `dotnet dnx` is an equivalent
-launcher that avoids a `.cmd` wrapper in programmatic clients. SDK versions that
-prompt for package execution may require their `--yes` option before `--` for
-an unattended MCP client. Use that option only for a package you trust.
-`dnx` needs the SDK and caches the package; it does not supply the .NET 10 runtime.
-The generated NuGet configuration uses only the local feed.
-
-For an installed executable, choose a new tool directory:
-
-```sh
-dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.2 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
-./artifacts/invoice-tools/pax-invoice-mcp --help
-./artifacts/invoice-tools/pax-invoice-mcp --version
-```
-
-#### Run the installed server
-
-Use `pax-invoice-mcp.exe` on Windows. The installed tool needs the .NET 10 runtime
-but no SDK or package download to run. Retain the whole installation directory,
-including `.store`. Linux x64 and Windows x64 are the verification targets;
-other platforms are not verified by this packaging change.
-
-Example MCP client configuration after installation:
-
-```json
-{
-  "mcpServers": {
-    "invoice": {
-      "command": "/absolute/path/invoice-tools/pax-invoice-mcp",
-      "args": ["--output-directory", "/absolute/path/invoices", "--questpdf-license", "Community"]
+    Number = "INV-2026-001",
+    IssueDate = new DateOnly(2026, 12, 1),
+    Delivery = new() { ActualDeliveryDate = new DateOnly(2026, 11, 30) },
+    DueDate = new DateOnly(2026, 12, 15),
+    CurrencyCode = "EUR",
+    BuyerReferences = { new("04011000-12345-34") },
+    Seller = new InvoiceParty
+    {
+        Name = "Musterlösungen GmbH", VatId = "DE123456789",
+        Street = "Lieferantenstraße 20", City = "München", Postcode = "80333", CountryCode = "DE",
+        EndpointSchemeId = "EM", EndpointValue = "rechnung@example.com",
+        ContactName = "Erika Muster", Email = "rechnung@example.com", Phone = "+49 89 1234567"
+    },
+    Buyer = new InvoiceParty
+    {
+        Name = "Kunden AG",
+        Street = "Kundenstraße 15", City = "Frankfurt am Main", Postcode = "60311", CountryCode = "DE",
+        EndpointSchemeId = "EM", EndpointValue = "einkauf@example.org"
+    },
+    Payment = new InvoicePayment { Iban = "DE89 3704 0044 0532 0130 00" },
+    Lines =
+    {
+        new InvoiceLineDraft
+        {
+            Id = "1", Name = "Consulting", Quantity = 2m, UnitCode = "HUR", UnitPrice = 50m,
+            Vat = new InvoiceVat { CategoryCode = "S", Rate = 19m }
+        }
     }
-  }
+};
+
+var calculation = draft.Calculate();
+if (calculation.Model is not { } invoice)
+{
+    foreach (var issue in calculation.Diagnostics)
+        Console.Error.WriteLine($"{issue.Path} {issue.Message}");
+    return;
+}
+
+Console.WriteLine($"{invoice.Totals.PayableAmount.Value:F2} {invoice.CurrencyCode}");
+Save(InvoiceWriter.Export(invoice, InvoiceTargets.XRechnung.V302.Ubl), "xrechnung.xml");
+Save(InvoiceWriter.Export(invoice, InvoiceTargets.Zugferd.V26.En16931), "factur-x.xml");
+
+static void Save(InvoiceExportResult result, string path)
+{
+    foreach (var issue in result.Diagnostics)
+        Console.Error.WriteLine($"{result.Target} {issue.Severity} {issue.Code} {issue.Path} {issue.Message}");
+
+    if (result.Xml is { } xml)
+        File.WriteAllText(path, xml);
 }
 ```
 
-Choose the QuestPDF license applicable to your use; the Community default does
-not determine eligibility. Help, version, and diagnostics go to stderr; stdout
-is reserved for MCP JSON-RPC. The server exposes `generate_invoice` and
-`validate_invoice`; see the [MCP guide](tools/Invoice.McpProbe/README.md) for
-inputs, output artifacts, validation limits, and probe details.
-
-The tool package references the repository's existing [GPL-3.0 LICENSE](LICENSE)
-and carries third-party notices. This does not change the existing library
-package license declarations.
-
-### Library installation
-
-```bash
-dotnet add package pax.XRechnung.NET
-```
-
-## Usage
-
-### Read and edit a standard XRechnung UBL Invoice
-
-Validate the incoming XML string before deserialization. The local validator runs
-the schema and bundled Schematron rules. It also checks BR-CO-25 for positive
-balances, rejects symbol-only delivery postcodes under BR-DE-12 and reports
-`INV-EMAIL` for invalid EM endpoints. The postcode check does not verify a postal
-directory or country-specific formats. Inspect warnings even when `IsValid` is true.
+For a single output, `draft.Export(target)` calculates and exports in one
+call. To generate only XRechnung CII, keep the draft and the `Save` helper
+and replace the code between them with this line.
 
 ```csharp
-var validation = await XmlInvoiceValidator.ValidateSchematron(xmlText);
-if (!validation.IsValid) throw new InvalidDataException("Invalid input invoice.");
-
-using var reader = new StringReader(xmlText);
-var invoice = (XmlInvoice)new XmlSerializer(typeof(XmlInvoice)).Deserialize(reader)!;
-var mapper = new InvoiceMapper();
-var dto = mapper.FromXml(invoice);
-dto.BuyerParty.BuyerReference = "updated-reference";
-var output = XmlInvoiceWriter.Serialize(mapper.ToXml(dto));
-var result = await XmlInvoiceValidator.ValidateSchematron(output);
+Save(draft.Export(InvoiceTargets.XRechnung.V302.Cii), "xrechnung-cii.xml");
 ```
+
+Each export checks the selected target and validates the serialized XML before
+returning it. Calculation can succeed even when a target requires more data.
+For example, XRechnung 3.0.2 requires a buyer reference. The CII example
+can report warnings `CII-DT-045` and `CII-DT-046` and still return valid XML.
+
+## Supported formats
+
+| Format | Targets under `InvoiceTargets` |
+| --- | --- |
+| [XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) | `XRechnung.V302.Ubl`, `XRechnung.V302.Cii` |
+| ZUGFeRD 2.3.3 / Factur-X 1.07.3 | `Zugferd.V233.Basic`, `Zugferd.V233.En16931`, `Zugferd.V233.Extended` |
+| ZUGFeRD 2.6 / Factur-X 1.10.0 | `Zugferd.V26.Basic`, `Zugferd.V26.En16931`, `Zugferd.V26.Extended` |
+
+**Extended mapping is partial.** A valid XML invoice can contain fields that
+cannot be imported or represented in another format. See the [API guide and mapping matrix](docs/semantic-invoices.md)
+and [0.5.0 compatibility results](docs/compatibility-0.5.0.md) for tested cases.
+`XRechnung.V400Preview` provides experimental field checks only.
+
+The core package works with XML. For PDF generation and embedded Factur-X XML,
+see the [optional PDF integration](tools/Invoice.GenerationProbe/README.md).
+XML validation does not certify the PDF container.
+
+## ZUGFeRD import and export
+
+ZUGFeRD 2.3.3 and 2.6 share profile identifiers. Pass the release agreed with
+the sender to `ReadModel`. If you omit it and the identifier is ambiguous,
+the result includes `INV-AMBIGUOUS` and the matching `Candidates`.
+
+Append this to the first example to convert its ZUGFeRD file to XRechnung UBL.
+
+```csharp
+var source = InvoiceTargets.Zugferd.V26.En16931;
+var read = InvoiceReader.ReadModel(File.ReadAllText("factur-x.xml"), source);
+foreach (var issue in read.Diagnostics)
+    Console.Error.WriteLine($"{issue.Stage} {issue.Code} {issue.Path} {issue.Message}");
+
+if (read.Model is { } imported)
+    Save(InvoiceWriter.Export(imported, InvoiceTargets.XRechnung.V302.Ubl), "converted.xml");
+```
+
+`ReadModel` validates the original XML before mapping it. Check `read.Validation`
+for the source validation result and `read.Diagnostics` for mapping issues and
+warnings. Keep the original file if you need to preserve its exact bytes.
+
+## Read and edit a standard XRechnung UBL Invoice
+
+Use `InvoiceForms.Open` to edit an imported invoice while retaining the
+original amounts. This example updates the buyer reference in `xrechnung.xml`
+from the first example and uses the same `Save` helper.
+
+```csharp
+var ubl = InvoiceTargets.XRechnung.V302.Ubl;
+var original = InvoiceReader.ReadModel(File.ReadAllText("xrechnung.xml"), ubl);
+if (original.Model is not { } model)
+{
+    foreach (var issue in original.Diagnostics)
+        Console.Error.WriteLine($"{issue.Code} {issue.Message}");
+    return;
+}
+
+var form = InvoiceForms.Open(model);
+form.BuyerReferences.Clear();
+form.BuyerReferences.Add(new("customer-123"));
+var edited = form.Build();
+if (edited.Model is { } updated)
+    Save(InvoiceWriter.Export(updated, ubl), "updated.xml");
+else
+    foreach (var issue in edited.Diagnostics)
+        Console.Error.WriteLine($"{issue.Path} {issue.Message}");
+```
+
+For supported changes to prices or quantities, use `form.Recalculate()` and
+check its diagnostics. Use `InvoiceForms.OpenBase` for a plain `InvoiceBaseDto`.
+See [BaseDtoExtensionTests](src/pax.XRechnung.NET.tests/BaseDtoExtensionTests.cs)
+for custom DTOs.
+
+<details>
+<summary>Existing DTO and XML APIs</summary>
+
+`InvoiceReader.Read`, `InvoiceWriter.Serialize` and `InvoiceFormat` retain their
+original targets, XRechnung 3.0.2 and ZUGFeRD 2.3.3. The lower-level
+`ZugferdXmlReader`, `ZugferdXmlWriter` and `ZugferdXmlValidator` target
+ZUGFeRD 2.3.3 EN16931 (Comfort). See the [conversion guide](docs/zugferd-mapping.md).
 
 The default and annotated DTOs keep declared amounts. For example, an invoice
 paid in full retains its prepayment and zero balance after a reference edit.
@@ -190,236 +196,62 @@ Some nested UBL objects are shared by the mapper. Keep the original XML for
 archival use, unknown elements and exact formatting. Persist concrete DTOs
 to retain the extra fields beyond the original interfaces.
 
-**Validate XML schema**
-```csharp
-    var xmlText = "<Invoice>...</invoice>";
-    var serializer = new XmlSerializer(typeof(XmlInvoice));
-    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xmlText));
-    stream.Position = 0;
-    var xmlInvoice = (XmlInvoice?)serializer.Deserialize(stream);
-    Assert.IsNotNull(xmlInvoice);
-    var validationResult = XmlInvoiceValidator.Validate(xmlInvoice);
-    Assert.IsTrue(validationresult.IsValid);
-```
+</details>
 
-### Handle Sample Invoice
-```csharp
-public static InvoiceBaseDto GetInvoiceBaseDto()
-{
-    return new()
-    {
-        GlobalTaxCategory = "S",
-        GlobalTaxScheme = "VAT",
-        GlobalTax = 19.0m,
-        Id = "1",
-        IssueDate = new DateTime(2025, 05, 01),
-        InvoiceTypeCode = "380",
-        DocumentCurrencyCode = "EUR",
-        SellerParty = new PartyBaseDto()
-        {
-            Name = "Seller Name",
-            StreetName = "Test Street",
-            City = "Test City",
-            PostCode = "123456",
-            CountryCode = "DE",
-            Telefone = "1234/54321",
-            Email = "seller@example.com",
-            RegistrationName = "Seller Name",
-            TaxId = "DE12345678"
-        },
-        BuyerParty = new PartyBaseDto()
-        {
-            Name = "Buyer Name",
-            StreetName = "Test Street",
-            City = "Test City",
-            PostCode = "123456",
-            CountryCode = "DE",
-            Telefone = "1234/54321",
-            Email = "buyer@example.com",
-            RegistrationName = "Buyer Name",
-            BuyerReference = "04011000-12345-34",
-        },
-        PaymentMeans = new PaymentMeansBaseDto()
-        {
-            Iban = "DE12 1234 1234 1234 1234 12",
-            Bic = "BICABCDE",
-            Name = "Bank Name",
-            PaymentMeansTypeCode = "30",
-        },
-        PaymentTermsNote = "Zahlbar innerhalb von 14 Tagen nach Erhalt der Rechnung.",
-        PayableAmount = 119.0m,
-        InvoiceLines = [
-            new InvoiceLineBaseDto()
-            {
-                Id = "1",
-                Quantity = 1.0m,
-                QuantityCode = "HUR",
-                UnitPrice = 100.0m,
-                Name = "Test Job"
-            }
-        ]
-    };
-}
-```
+## Validate XML offline
 
-**Serialize DTO to XML**
-```csharp
-    var invoiceBaseDto = GetInvoiceBaseDto();
-    var mapper = new InvoiceMapper();
-    var xmlInvoice = mapper.ToXml(invoiceBaseDto);
-    var xmlText = XmlInvoiceWriter.Serialize(xmlInvoice);
-```
-
-**Validate schema and Schematron locally (.NET and Blazor WASM)**
-```csharp
-    var invoiceBaseDto = GetInvoiceBaseDto();
-    var mapper = new InvoiceMapper();
-    XmlInvoice xmlInvoice = mapper.ToXml(invoiceBaseDto);
-    var result = await XmlInvoiceValidator.ValidateSchematron(xmlInvoice);
-    var resultText = string.Join(Environment.NewLine, result.Validations.Select(s => $"{s.RuleSeverity}:\t{s.Code}: {s.Message}"));
-    Assert.IsTrue(result.IsValid, resultText);
-```
-**The InvoiceBaseDto is designed to be easily extended see [BaseDtoExtensionTests](src/pax.XRechnung.NET.tests/BaseDtoExtensionTests.cs)**
-
-`ValidateSchematron` now runs locally when no server URI is supplied. It supports
-standard XRechnung 3.0 UBL Invoice documents with customization ID
-`urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0`.
-The embedded rules are pinned to KoSIT configuration **2026-08-31**, using
-EN 16931 **1.3.16** and XRechnung Schematron **2.6.0**. Extension, CVD, UBL
-Use `InvoiceReader.Validate(xml, InvoiceFormat.XRechnungCii)` for standard CII. UBL CreditNote and extensions are outside local support.
-
-The validator uses **[The Saxon XSLT and XQuery Processor from Saxonica Limited](https://www.saxonica.com/)**
-(SaxonCS-HE 13.0.0). It works offline after application assets load and caches
-compiled stylesheets. `Code`, `Path`, and `RuleSeverity` preserve business-rule
-details. Warnings and information do not invalidate an invoice. Because
-`XmlSeverityType` has only Error and Warning, informational messages have
-`Severity == Warning` and `RuleSeverity == "information"`. Processing failures
-set `Error`; ordinary rule failures appear in `Validations`. Local results have
-an empty `HttpStatusCode`.
-
-Release-published, trimmed .NET 10 Blazor WASM was tested in Chromium, including
-validation with networking disabled. This is not a guarantee for all browsers
-or AOT builds. The measured cold validation took about **10.7 seconds**, and
-cached validations about **100 ms**, for the small test fixture on this machine.
-The validation executes on the calling thread, so cold compilation can block
-the browser UI. The probe's framework assets total **13.4 MB Brotli-compressed**,
-compared with **2.5 MB** for a minimal matching Blazor app. These are artifact
-sizes, not measured BeInX download sizes. See [the reproducible browser probe](tools/Validator.WasmProbe/README.md).
-
-For a consumer such as BeInX, invoke `ValidateSchematron(invoice)` even when the
-configured server URL is empty. If an external validator is configured, pass
-its URI explicitly:
+Use `InvoiceReader.ValidateTarget` to check a file without mapping it. The
+example uses the ZUGFeRD file from [Handle Sample Invoice](#handle-sample-invoice).
 
 ```csharp
-var result = await XmlInvoiceValidator.ValidateSchematron(
-    xmlInvoice,
-    string.IsNullOrWhiteSpace(config.SchematronValidationUri)
-        ? null
-        : new Uri(config.SchematronValidationUri));
+var validation = InvoiceReader.ValidateTarget(
+    File.ReadAllText("factur-x.xml"), InvoiceTargets.Zugferd.V26.En16931);
+
+if (validation.Error is { } error)
+    Console.Error.WriteLine(error);
+foreach (var finding in validation.Validations)
+    Console.WriteLine($"{finding.RuleSeverity} {finding.Code} {finding.Path} {finding.Message}");
+
+Console.WriteLine(validation.IsValid ? "Valid" : "Invalid");
 ```
 
-## ZUGFeRD import and export
+Processing failures set `Error`. Warnings and informational messages in
+`Validations` do not invalidate the invoice. Check `RuleSeverity` to distinguish
+them. The validator caches compiled stylesheets using [SaxonCS-HE](https://www.saxonica.com/).
 
-Version 0.5.0 adds a shared API in the existing NuGet package. It detects the
-qualified root and profile, validates the source, then maps supported terms.
-Choose the target explicitly. Serialization checks the exact output and throws
-`NotSupportedException` if conversion or target validation fails.
-
-```csharp
-var source = InvoiceReader.Read(File.ReadAllText("invoice.xml"));
-if (source.IsSuccess)
-{
-    var cii = InvoiceWriter.Serialize(source.Invoice!, InvoiceFormat.XRechnungCii);
-    File.WriteAllText("xrechnung-cii.xml", cii);
-}
-```
-
-Other targets are `XRechnungUbl`, `ZugferdBasic`, `ZugferdEn16931` and
-`ZugferdExtended`. For unsupported terms inspect `source.Diagnostics`.
-See [coverage and limitations](docs/zugferd-mapping.md) and
-[results by fixture](docs/compatibility-0.5.0.md). The following lower-level
-APIs continue to target EN16931 (Comfort).
-Use `pax.XRechnung.NET` and `pax.XRechnung.NET.XmlModels` for these APIs.
-
-```csharp
-var read = ZugferdXmlReader.Read(File.ReadAllText("factur-x.xml"));
-if (!read.IsSuccess)
-{
-    Console.Error.WriteLine(read.Validation.Error);
-    foreach (var finding in read.Validation.Validations)
-        Console.Error.WriteLine($"{finding.Code} {finding.Path} {finding.Message}");
-    foreach (var issue in read.Diagnostics)
-        Console.Error.WriteLine($"{issue.Path} {issue.Message}");
-    return;
-}
-
-XmlInvoice invoice = read.Invoice!;
-Console.WriteLine(invoice.LegalMonetaryTotal.PayableAmount.Value);
-var xml = ZugferdXmlWriter.Serialize(invoice);
-if (ZugferdXmlValidator.Validate(xml).IsValid)
-    File.WriteAllText("checked.xml", xml);
-```
-
-For a DTO use `mapper.ToXml(dto)`. For a calculated snapshot use
-`UblInvoiceGenerator.Map(snapshot)`. Pass the resulting model to
-`ZugferdXmlWriter.CheckConversion(invoice)` to inspect limitations before
-calling `Serialize` or `SerializeUtf8`. Both reject inconsistent or unsupported
-declarations with `NotSupportedException`. Validate the resulting XML before
-using it. See the [mapping and conversion limits](docs/zugferd-mapping.md).
-
-## ZUGFeRD XML validation (EN16931 / Comfort)
-
-```csharp
-var xml = GetGeneratedCiiXml();
-var result = ZugferdXmlValidator.Validate(xml);
-if (!result.IsValid)
-{
-    var details = result.Error ?? string.Join(Environment.NewLine,
-        result.Validations.Select(m => $"{m.Code}: {m.Message} ({m.Path})"));
-    // Report the errors before passing this exact XML to PDF generation.
-}
-```
-
-This API validates CII with guideline ID `urn:cen.eu:en16931:2017` against
-**ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931**. Other profiles and syntaxes are
-rejected. Validation checks the profile XSD first, then its compiled Schematron
-XSLT and code lists; it runs locally on .NET and Blazor WASM. Compiled resources
-are cached and each call uses its own validation state. Warnings do not reject
-invoices; processing failures set `Error`. No invoice data leaves the process.
-
-All normative artifacts and the test fixture come directly from the official
-FeRD `ZF233_EN_01.zip`. Official filenames, relative paths, import paths, and
-bytes are preserved. The complete schema dependency closure and six embedded
-resource hashes are verified. See [provenance and licenses](src/pax.XRechnung.NET/Resources/Zugferd/2.3.3/PROVENANCE.md)
-and [offline browser measurements](tools/Validator.WasmProbe/README.md).
-
-This API validates the XML only. It does not certify the PDF carrier, upgrade
-an invoice writer, or apply XRechnung/Peppol CIUS rules to the Comfort profile.
+- **XRechnung** uses KoSIT configuration **2026-08-31**, EN 16931 **1.3.16**
+  and XRechnung Schematron **2.6.0**. Local validation covers standard UBL
+  Invoice and CII. UBL CreditNote, extensions and CVD are outside its scope.
+- **ZUGFeRD** uses the schemas, Schematron rules and code lists bundled for
+  each release and profile. See the sources and licenses for
+  [2.3.3](src/pax.XRechnung.NET/Resources/Zugferd/2.3.3/PROVENANCE.md)
+  and [2.6](src/pax.XRechnung.NET/Resources/Zugferd/2.6/PROVENANCE.md).
+- **Blazor WebAssembly** can validate offline once application assets load.
+  The first validation compiles stylesheets on the calling thread and can
+  block the browser UI. See the [browser probe and measurements](tools/Validator.WasmProbe/README.md).
 
 ## Java Schematron Validator
-External validation remains available through an explicit URI, or directly
-through `InvoiceKositValidator.Validate(xmlText)`, whose default is still
-`http://localhost:8080`. It requires a running [KoSIT](https://github.com/itplr-kosit/validator)
-validation server. Setup: [XRechnung usage](https://github.com/itplr-kosit/validator-configuration-xrechnung/blob/master/docs/usage.md).
+
+`XmlInvoiceValidator.ValidateSchematron` runs locally by default for XRechnung
+UBL. To send the XML to a running [KoSIT server](https://github.com/itplr-kosit/validator-configuration-xrechnung/blob/master/docs/usage.md),
+pass its URI explicitly.
 
 ```csharp
-var result = await XmlInvoiceValidator.ValidateSchematron(
-    xmlInvoice, new Uri("http://localhost:9090"));
+var remote = await XmlInvoiceValidator.ValidateSchematron(
+    File.ReadAllText("xrechnung.xml"), new Uri("http://localhost:9090"));
 ```
 
-The supplied URI must expose KoSIT's raw XML/HTML response; a JSON API wrapper
-requires its own client. Browser HTTP validation also requires the server to
-permit the application's origin through CORS.
+The endpoint must return KoSIT's raw XML/HTML response. Browser clients also
+require CORS access. Calling `InvoiceKositValidator.Validate(xmlText)` directly
+uses `http://localhost:8080` by default.
 
-Server start:
-`java -jar .\validationtool-1.5.0-standalone.jar -s .\scenarios.xml  -r ${PWD} -D`
-
-# ChangeLog
+## Changelog
 
 <details open="open"><summary>v0.5.0</summary>
 
 >- **Breaking change** — `GlobalTax`, `PayableAmount`, `Quantity`, `UnitPrice` and `LineTotal` changed from `double` to `decimal` in both DTO families and their interfaces. Update custom DTOs and the `tax` parameter in `LineToXml` and `InvoiceLineMapperBase.ToXml` overrides. `InvoiceMapperUtils.RoundAmount` now accepts only `decimal`. Use literals such as `19.0m`.
->- Add `InvoiceReader` and `InvoiceWriter` for standard XRechnung UBL and CII and Factur-X 1.07.3 Basic, EN16931 and a subset of Extended. Validation runs offline.
+>- Create invoices with `InvoiceDraft`, calculate immutable `InvoiceModel` snapshots and edit imports with `InvoiceForms`.
+>- Read, write and validate XRechnung 3.0.2 UBL and CII and ZUGFeRD 2.3.3 and 2.6 XML offline. Versioned targets cover Basic, EN16931 and Extended, with partial mapping for Extended.
 >- Preserve project names, advice and billing references, direct debits, cards, multiple transfers, accounting VAT, tax points and object identifiers. Both supplied DTO families preserve absent payment instructions. Existing JSON defaults to the previous payment behavior.
 >- Keep independent price declarations and check line amounts with exact arithmetic. Conversion diagnostics identify unsupported terms separately from source validation.
 >- Add byte-preserving Factur-X extraction to the optional PDF integration. Core package dependencies are unchanged.
@@ -499,3 +331,85 @@ Server start:
 
 </details>
 
+## Invoice MCP CLI tool (preview)
+
+The [pax.XRechnung.Mcp package on NuGet](https://www.nuget.org/packages/pax.XRechnung.Mcp)
+installs the `pax-invoice-mcp` stdio server. It exposes `generate_invoice` and
+`validate_invoice` with diagnostics and retrievable XML, PDF, snapshot and
+report resources. The tool is versioned separately from the library. Each
+published package bundles its own library version. See the
+[MCP verification results](tools/Invoice.McpProbe/RESULTS.md).
+
+Use the .NET 10 SDK or newer to install the latest published preview from
+NuGet.org. For an existing installation, replace `install` with `update`
+and use the original tool directory.
+
+```sh
+dotnet tool install pax.XRechnung.Mcp --prerelease --tool-path ./artifacts/invoice-tools
+```
+
+### Build and verify a local preview
+
+Install Python 3 and the .NET 10 SDK (or a newer SDK plus the .NET 10 runtime).
+Then build the local package from this checkout.
+
+```sh
+python eng/verify-tool.py --output artifacts/tool-preview
+```
+
+The output directory must be new. This runs Release tests, packs the executable,
+checks package contents and notices, and exercises an isolated installation plus
+cold/warm `dnx` launches. Evidence and the `.nupkg` are retained in that directory.
+It neither publishes packages nor changes your global tool installation.
+The report records whether the source checkout contained uncommitted changes.
+A public release should be rebuilt from a clean, committed revision.
+
+To try that package with `dnx`, use an absolute output path.
+
+```sh
+dnx pax.XRechnung.Mcp@0.1.0-preview.2 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices --questpdf-license Community
+```
+
+On Windows, use a Windows absolute output path. `dotnet dnx` is an equivalent
+launcher that avoids a `.cmd` wrapper in programmatic clients. SDK versions that
+prompt for package execution may require their `--yes` option before `--` for
+an unattended MCP client. Use that option only for a package you trust.
+`dnx` needs the SDK and caches the package. It does not supply the .NET 10 runtime.
+The generated NuGet configuration uses only the local feed.
+
+For an installed executable, choose a new tool directory.
+
+```sh
+dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.2 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
+./artifacts/invoice-tools/pax-invoice-mcp --help
+./artifacts/invoice-tools/pax-invoice-mcp --version
+```
+
+### Run the installed server
+
+Use `pax-invoice-mcp.exe` on Windows. The installed tool needs the .NET 10 runtime
+but no SDK or package download to run. Retain the whole installation directory,
+including `.store`. Linux x64 and Windows x64 are the verification targets.
+Other platforms are not verified by this packaging change.
+
+Configure your MCP client with the installed command and an absolute output path.
+
+```json
+{
+  "mcpServers": {
+    "invoice": {
+      "command": "/absolute/path/invoice-tools/pax-invoice-mcp",
+      "args": ["--output-directory", "/absolute/path/invoices", "--questpdf-license", "Community"]
+    }
+  }
+}
+```
+
+Choose the QuestPDF license applicable to your use. The Community default does
+not determine eligibility. Help, version, and diagnostics go to stderr. Stdout
+is reserved for MCP JSON-RPC. See the [MCP guide](tools/Invoice.McpProbe/README.md) for
+inputs, output artifacts, validation limits, and probe details.
+
+The tool package references the repository's existing [GPL-3.0 LICENSE](LICENSE)
+and carries third-party notices. This does not change the existing library
+package license declarations.
