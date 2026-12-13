@@ -94,7 +94,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
     {
         ArgumentNullException.ThrowIfNull(xmlInvoice);
 
-        if (xmlInvoice.PaymentInstructions.Count == 0)
+        if (xmlInvoice.PaymentInstructions.Count == 0 && !typeof(InvoiceDetails).IsAssignableFrom(typeof(TInvoiceDto)))
             throw new InvalidOperationException("Missing payment instructions (BG-16).");
 
         var xmlTaxCategory = xmlInvoice.TaxTotals.FirstOrDefault(t => t.TaxAmount.CurrencyID == xmlInvoice.DocumentCurrencyCode)
@@ -108,7 +108,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
         {
             GlobalTaxCategory = taxCategory,
             GlobalTaxScheme = taxScheme,
-            GlobalTax = (double)tax,
+            GlobalTax = tax,
             Id = xmlInvoice.Id.Content,
             IssueDate = InvoiceMapperUtils.GetDateTime(xmlInvoice.IssueDate),
             DueDate = xmlInvoice.DueDate == null ? null : InvoiceMapperUtils.GetDateTime(xmlInvoice.DueDate.Value),
@@ -119,15 +119,16 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
                 .Select(s => AdditionalDocumentToDto(s)).ToList(),
             SellerParty = SellerPartyToDto(xmlInvoice.SellerParty.Party),
             BuyerParty = BuyerPartyToDto(xmlInvoice.BuyerParty.Party),
-            PaymentMeans = PaymentMeansMapper.FromXml(xmlInvoice.PaymentMeans),
+            PaymentMeans = xmlInvoice.PaymentInstructions.Count == 0 ? new TPayment() : PaymentMeansMapper.FromXml(xmlInvoice.PaymentInstructions[0]),
             PaymentTermsNote = xmlInvoice.PaymentTerms?.Note ?? string.Empty,
-            PayableAmount = (double)(xmlInvoice.LegalMonetaryTotal.PayableAmount?.Value ?? 0),
+            PayableAmount = xmlInvoice.LegalMonetaryTotal.PayableAmount?.Value ?? 0m,
             InvoiceLines = xmlInvoice.InvoiceLines.Select(s => LineToDto(s)).ToList(),
         };
         invoice.BuyerParty.BuyerReference = xmlInvoice.BuyerReference;
         if (invoice is InvoiceDetails details)
         {
             details.AdditionalNotes = xmlInvoice.Notes.Skip(1).ToList();
+            details.OmitPaymentInstructions = xmlInvoice.PaymentInstructions.Count == 0;
             details.AdditionalPaymentMeans = xmlInvoice.PaymentInstructions.Skip(1).ToList();
             details.CustomizationId = xmlInvoice.CustomizationId;
             details.ProfileId = xmlInvoice.ProfileId;
@@ -141,6 +142,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             details.ReceiptDocumentReference = xmlInvoice.ReceiptDocumentReference;
             details.OriginatorDocumentReference = xmlInvoice.OriginatorDocumentReference;
             details.ContractDocumentReference = xmlInvoice.ContractDocumentReference;
+            details.AdvancePayments = xmlInvoice.AdvancePayments;
             details.ProjectReference = xmlInvoice.ProjectReference;
             details.PayeeParty = xmlInvoice.PayeeParty;
             details.TaxRepresentativeParty = xmlInvoice.TaxRepresentativeParty;
@@ -156,7 +158,9 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
     /// </summary>
     /// <param name="dto"></param>
     /// <returns></returns>
-    public virtual XmlInvoice ToXml(TInvoiceDto dto)
+    public virtual XmlInvoice ToXml(TInvoiceDto dto) => MapFields(dto, includeTotals: true);
+
+    internal XmlInvoice MapFields(TInvoiceDto dto, bool includeTotals, decimal thirdPartyAmount = 0m)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
@@ -180,14 +184,14 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
 
             SellerParty = new() { Party = SellerPartyToXml(dto.SellerParty, dto) },
             BuyerParty = new() { Party = BuyerPartyToXml(dto.BuyerParty) },
-            PaymentMeans = PaymentMeansMapper.ToXml(dto.PaymentMeans),
+            PaymentInstructions = details?.OmitPaymentInstructions == true ? [] : [PaymentMeansMapper.ToXml(dto.PaymentMeans)],
 
             PaymentTerms = string.IsNullOrEmpty(dto.PaymentTermsNote) ? null : new() { Note = dto.PaymentTermsNote },
             InvoiceLines = dto.InvoiceLines.Select(line =>
                 LineToXml(line, dto.DocumentCurrencyCode, category, dto.GlobalTaxScheme, dto.GlobalTax)).ToList(),
         };
 
-        if (string.IsNullOrEmpty(xml.PaymentMeans.PaymentMeansTypeCode))
+        if (xml.PaymentInstructions.Count > 0 && string.IsNullOrEmpty(xml.PaymentMeans.PaymentMeansTypeCode))
             xml.PaymentMeans.PaymentMeansTypeCode = DefaultPaymentMeansTypeCode;
 
         if (details is not null)
@@ -206,12 +210,17 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             xml.ReceiptDocumentReference = details.ReceiptDocumentReference;
             xml.OriginatorDocumentReference = details.OriginatorDocumentReference;
             xml.ContractDocumentReference = details.ContractDocumentReference;
+            xml.AdvancePayments = details.AdvancePayments;
             xml.ProjectReference = details.ProjectReference;
             xml.PayeeParty = details.PayeeParty;
             xml.TaxRepresentativeParty = details.TaxRepresentativeParty;
             xml.Delivery = details.Delivery;
             xml.AllowanceCharges = details.AllowanceCharges;
         }
+
+        if (smallBusiness)
+            xml.SellerParty.Party.PartyLegalEntity.CompanyLegalForm ??= smallBusinessText;
+        if (!includeTotals) return xml;
 
         // An imported invoice is a declaration, not a request for a new calculation.
         // In particular, do not infer exemption from a zero rate or overwrite a paid balance.
@@ -220,7 +229,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
             if (declared.PayableAmount.CurrencyID != xml.DocumentCurrencyCode ||
                 declared.LineExtensionAmount.Value != xml.InvoiceLines.Sum(line => line.LineExtensionAmount.Value) ||
                 declared.PayableAmount.Value != declared.TaxInclusiveAmount.Value - (declared.PrepaidAmount?.Value ?? 0m)
-                    + (declared.PayableRoundingAmount?.Value ?? 0m))
+                    + thirdPartyAmount + (declared.PayableRoundingAmount?.Value ?? 0m))
             {
                 throw new InvalidOperationException(
                     "Declared totals disagree with the currency, net lines or balance. Update the monetary and VAT totals before export.");
@@ -232,12 +241,12 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
         {
             if (details?.TaxTotals.Count > 0)
                 throw new InvalidOperationException("Supply LegalMonetaryTotal with declared TaxTotals.");
-            CalculateTotals(xml, smallBusiness);
+            CalculateTotals(xml, smallBusiness ? smallBusinessText : details?.ExemptionReason);
         }
         return xml;
     }
 
-    private static void CalculateTotals(XmlInvoice xml, bool smallBusiness)
+    private static void CalculateTotals(XmlInvoice xml, string? exemptionReason)
     {
         Amount Money(decimal value) => new() { Value = value, CurrencyID = xml.DocumentCurrencyCode };
 
@@ -261,13 +270,11 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
                     Id = new() { Content = group.Key.Id },
                     Percent = rate,
                     TaxScheme = new() { Id = new() { Content = group.Key.Scheme } },
-                    ExemptionReason = smallBusiness && group.Key.Id == "E" ? smallBusinessText : null
+                    ExemptionReason = group.Key.Id == "E" ? exemptionReason : null
                 }
             });
         }
 
-        if (smallBusiness)
-            xml.SellerParty.Party.PartyLegalEntity.CompanyLegalForm ??= smallBusinessText;
 
         var lineTotal = xml.InvoiceLines.Sum(line => line.LineExtensionAmount.Value);
         var allowances = xml.AllowanceCharges.Where(a => !a.ChargeIndicator).Sum(a => a.AllowanceAmount.Value);
@@ -337,7 +344,7 @@ public abstract class InvoiceMapperBase<TInvoiceDto, TDocumentReferenceDto, TSel
                                             string currencyId,
                                             string taxCategory,
                                             string taxScheme,
-                                            double tax)
+                                            decimal tax)
         => InvoiceLineMapper.ToXml(dtoLine, currencyId, taxCategory, taxScheme, tax);
 
     /// <summary>

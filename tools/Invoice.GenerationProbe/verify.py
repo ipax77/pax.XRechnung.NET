@@ -22,8 +22,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-INSPECTOR = Path(__file__).resolve().parents[1] / "Invoice.QuestPdfProbe" / "verify.py"
-SPEC = importlib.util.spec_from_file_location("questpdf_probe_verifier", INSPECTOR)
+INSPECTOR = Path(__file__).resolve().parents[1] / "Invoice.PdfProbe" / "verify.py"
+SPEC = importlib.util.spec_from_file_location("pdf_probe_verifier", INSPECTOR)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError(f"Cannot load the stage-1 PDF inspector: {INSPECTOR}")
 base = importlib.util.module_from_spec(SPEC)

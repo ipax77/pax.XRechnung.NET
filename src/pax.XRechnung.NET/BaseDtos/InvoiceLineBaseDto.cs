@@ -8,14 +8,14 @@ public interface IInvoiceLineBaseDto
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
     string Id { get; set; }
     string? Note { get; set; }
-    double Quantity { get; set; }
+    decimal Quantity { get; set; }
     string QuantityCode { get; set; }
-    double UnitPrice { get; set; }
+    decimal UnitPrice { get; set; }
     DateTime? StartDate { get; set; }
     DateTime? EndDate { get; set; }
     string? Description { get; set; }
     string Name { get; set; }
-    double LineTotal { get; }
+    decimal LineTotal { get; }
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 }
 
@@ -36,10 +36,10 @@ public partial class InvoiceLineBaseDto : InvoiceLineDetails, IInvoiceLineBaseDt
     /// <summary>
     /// Die Menge zu dem in der betreffenden Zeile in Rechnung gestellten Einzelposten (Waren oder Dienstleistungen).
     /// </summary>
-    public double Quantity
+    public decimal Quantity
     {
-        get => (double)ExactQuantity;
-        set => ExactQuantity = (decimal)value;
+        get => ExactQuantity;
+        set => ExactQuantity = value;
     }
     /// <summary>
     /// Quantity unitCode UN_ECE_Recommendation_N_20_3
@@ -48,10 +48,10 @@ public partial class InvoiceLineBaseDto : InvoiceLineDetails, IInvoiceLineBaseDt
     /// <summary>
     /// Net price per unit.
     /// </summary>
-    public double UnitPrice
+    public decimal UnitPrice
     {
-        get => (double)ExactUnitPrice;
-        set => ExactUnitPrice = (decimal)value;
+        get => ExactUnitPrice;
+        set => ExactUnitPrice = value;
     }
 
     // InvoicePeriod
@@ -76,5 +76,5 @@ public partial class InvoiceLineBaseDto : InvoiceLineDetails, IInvoiceLineBaseDt
     /// <summary>
     /// Declared or calculated net amount for this line.
     /// </summary>
-    public double LineTotal => (double)NetAmount;
+    public decimal LineTotal => NetAmount;
 }

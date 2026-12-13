@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/pax.XRechnung.Pdf/pax.XRechnung.Pdf.csproj" />
+    <EmbeddedResource Include="../../src/pax.XRechnung.NET.tests/Resources/zugferd/Examples/3. EN16931/EN16931_Einfach/EN16931_Einfach.xml" LogicalName="invoice.xml" />
+  </ItemGroup>
+</Project>

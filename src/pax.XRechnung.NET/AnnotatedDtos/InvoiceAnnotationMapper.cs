@@ -43,9 +43,9 @@ public class InvoiceLineAnnotationMapper : InvoiceLineMapperBase<InvoiceLineAnno
 public class InvoiceAnnotationMapper : InvoiceMapperBase<InvoiceAnnotationDto, DocumentReferenceAnnotationDto,
     SellerAnnotationDto, BuyerAnnotationDto, PaymentAnnotationDto, InvoiceLineAnnotationDto>
 {
-    /// <summary>
-    /// InvoiceMapper
-    /// </summary>
+    internal const string SmallBusinessReason = smallBusinessText;
+
+    /// <summary>InvoiceMapper</summary>
     public InvoiceAnnotationMapper()
     : base(
         new DocumentReferenceAnnotationMapper(),

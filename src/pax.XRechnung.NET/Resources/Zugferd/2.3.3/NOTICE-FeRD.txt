@@ -1,5 +1,5 @@
 FeRD / FNFE-MPE technical validation artifacts
-ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931
+ZUGFeRD 2.3.3 / Factur-X 1.07.3 Basic, EN16931 and Extended
 Copyright (c) 2025 FNFE-MPE | FeRD. All rights reserved.
 
 Source: official FeRD ZF233_EN_01.zip, published 07 May 2025.
@@ -18,5 +18,4 @@ recorded in PROVENANCE.md. This notice is supplied by this package for
 attribution; it is not an original NOTICE file extracted from the FeRD ZIP.
 
 No Mustangproject source, license notice, or validation resource is included
-in these resources. SaxonCS-HE and the existing ZUGFeRD-csharp writer retain
-their own independent licenses and notices.
+in these resources. SaxonCS-HE retains its own independent license and notices.

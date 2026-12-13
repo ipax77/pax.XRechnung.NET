@@ -38,7 +38,7 @@ internal static class McpTestSupport
     internal static string HostAssembly()
     {
         // ProjectReference builds the executable before these tests. Launch its own output so its
-        // runtimeconfig, dependencies and native PDF assets resolve just as for a local MCP client.
+        // runtimeconfig and dependencies resolve just as for a local MCP client.
         var testOutput = new DirectoryInfo(AppContext.BaseDirectory);
         var configuration = testOutput.Parent!.Name;
         var path = Path.Combine(RepositoryRoot(), "src", "pax.XRechnung.Mcp", "bin", configuration,

@@ -1,5 +1,37 @@
 # Browser acceptance probe
 
+## Semantic invoice run on 2026-12-12
+
+The Release-trimmed probe passed all 27 cases twice in Chromium with
+networking disabled and zero requests during validation. The two added cases
+read, export and re-read XRechnung 3.0.2 UBL and ZUGFeRD 2.6 EN16931 CII,
+then compare the resulting snapshots. The first run took 17,388 ms and
+the second took 1,767 ms on the test machine.
+
+## Combined 0.5.0 run on 2026-12-12
+
+The Release-trimmed probe passed all 25 cases in a fresh Chromium context,
+including XRechnung UBL to CII and back, the KoSIT CII fixture and missing
+routing reference, Basic, Extended with advances and Comfort without a
+payment instruction. Networking was disabled before the first validation.
+Both runs made zero requests and produced identical findings. The cold run
+took 31,253 ms and the second 3,469 ms on this machine. A clean publish had
+53,581,346 raw framework bytes and 13,659,002 Brotli bytes. The probe uses
+Blazor WebAssembly 10.0.16.
+
+Run from the repository root with Node and Playwright installed. Use a fresh
+output folder to avoid counting older fingerprinted files. The script starts
+a loopback-only server and closes it after the checks. The first argument
+may be the absolute path to the Playwright package directory from a .NET
+Playwright installation.
+
+```powershell
+dotnet publish tools/Validator.WasmProbe -c Release -o artifacts/wasm-probe
+node tools/Validator.WasmProbe/offline.cjs playwright artifacts/wasm-probe/wwwroot
+```
+
+The 0.5.0 probe also reads the official CII example, serializes it, then validates and reads the generated CII again. The `ciiRoundTrip` case checks both VAT groups, the EUR 529.87 balance and the absence of payment instructions.
+
 ## Official ZUGFeRD acceptance, 2026-10-10
 
 The probe additionally uses the unchanged FeRD `EN16931_Einfach.xml` example

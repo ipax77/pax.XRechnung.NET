@@ -2,8 +2,8 @@
 
 ## Packaged CLI verification
 
-This checkout builds `pax.XRechnung.Mcp` version `0.1.0-preview.2` with
-`pax.XRechnung.NET` 0.4.0. See [NuGet](https://www.nuget.org/packages/pax.XRechnung.Mcp)
+This checkout builds `pax.XRechnung.Mcp` version `0.1.0-preview.3` with
+`pax.XRechnung.NET` 0.5.0. See [NuGet](https://www.nuget.org/packages/pax.XRechnung.Mcp)
 for published versions and the [root README](../../README.md#invoice-mcp-cli-tool-preview)
 for installation, `dnx`, runtime prerequisites, and MCP configuration.
 
@@ -31,17 +31,16 @@ advertised server version and installed-command help/version/error handling.
 To probe an already installed tool against existing direct-service references:
 
 ```sh
-python tools/Invoice.McpProbe/probe.py --host /absolute/path/invoice-tools/pax-invoice-mcp --reference artifacts/invoice-direct-reference --output artifacts/installed-probe --expected-version 0.1.0-preview.2
+python tools/Invoice.McpProbe/probe.py --host /absolute/path/invoice-tools/pax-invoice-mcp --reference artifacts/invoice-direct-reference --output artifacts/installed-probe --expected-version 0.1.0-preview.3
 ```
 
 `--host` accepts a DLL (launched with `dotnet`) or a native executable shim.
 For a launcher with prefix arguments, use `--command-json` with a JSON array of
 executable and arguments; it is mutually exclusive with `--host`. The probe
-appends `--output-directory` and `--questpdf-license Community` itself. On
-Windows, use `dotnet dnx` rather than a `.cmd` path for programmatic invocation.
+appends `--output-directory` itself. On Windows, use `dotnet dnx` rather than a `.cmd` path for programmatic invocation.
 
-The package keeps trimming and AOT disabled and includes PDF native assets and
-embedded validation resources. Verification is about packaging and protocol
+The package keeps trimming and AOT disabled and embeds fonts and
+validation resources. Verification is about packaging and protocol
 compatibility; it does not expand the supported invoice profiles or establish
 new PDF/A certification claims.
 
@@ -69,7 +68,7 @@ From the repository root with a .NET 10 SDK or newer:
 ```powershell
 dotnet restore src/pax.XRechnung.Mcp/pax.XRechnung.Mcp.csproj
 dotnet build src/pax.XRechnung.Mcp/pax.XRechnung.Mcp.csproj --no-restore
-dotnet src/pax.XRechnung.Mcp/bin/Debug/net10.0/pax.XRechnung.Mcp.dll --output-directory artifacts/invoice-host --questpdf-license Community
+dotnet src/pax.XRechnung.Mcp/bin/Debug/net10.0/pax.XRechnung.Mcp.dll --output-directory artifacts/invoice-host
 ```
 
 The last command waits for MCP JSON-RPC on stdin. Stdout carries protocol messages
@@ -79,9 +78,8 @@ to the host's working directory; use an absolute path in client configuration.
 
 Launch the built DLL from your client. Building with `dotnet run` as the MCP command
 can put build messages on the protocol stream. Keep the entire build output
-directory, including its managed dependencies, runtime configuration, and native
-QuestPDF assets. The host requires a compatible .NET 10 runtime. Windows x64 was
-verified locally; other platforms have not been verified by this POC.
+directory, including its managed dependencies and runtime configuration.
+The host requires a compatible .NET 10 runtime. Local verification covered Windows x64.
 
 Example configuration for clients using the common `mcpServers` JSON format
 (replace both absolute paths):
@@ -93,18 +91,17 @@ Example configuration for clients using the common `mcpServers` JSON format
       "command": "dotnet",
       "args": [
         "C:/path/to/pax.XRechnung.NET/src/pax.XRechnung.Mcp/bin/Debug/net10.0/pax.XRechnung.Mcp.dll",
-        "--output-directory", "C:/path/to/invoice-artifacts",
-        "--questpdf-license", "Community"
+        "--output-directory", "C:/path/to/invoice-artifacts"
       ]
     }
   }
 }
 ```
 
-QuestPDF license selection accepts `Community`, `Professional`, `Enterprise`, or
-`Evaluation`, case-insensitively. Community is the default for this open-source
-POC. Select the license applicable to your use; the flag does not grant a license.
-See the [renderer dependency and licensing notes](../Invoice.QuestPdfProbe/README.md).
+The renderer needs no license flag. Preview 3 still accepts the legacy
+`--questpdf-license` values (`Community`, `Professional`, `Enterprise` or
+`Evaluation`) and warns on stderr. The option has no effect and will be
+removed in the next preview. See [fonts and licensing](../Invoice.PdfProbe/README.md#fonts-and-licensing).
 
 ## Tool contract
 

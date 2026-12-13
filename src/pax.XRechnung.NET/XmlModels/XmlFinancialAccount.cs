@@ -1,4 +1,4 @@
-﻿using pax.XRechnung.NET.Attributes;
+using pax.XRechnung.NET.Attributes;
 using System.Xml.Serialization;
 
 namespace pax.XRechnung.NET.XmlModels;
@@ -8,6 +8,10 @@ namespace pax.XRechnung.NET.XmlModels;
 /// </summary>
 public class XmlFinancialAccount
 {
+    /// <summary>Preserve a CII ProprietaryID instead of interpreting it as an IBAN.</summary>
+    [XmlIgnore]
+    public bool IsProprietary { get; set; }
+
     /// <summary>
     ///  Die Kennung des Konto führenden Zahlungsdienstleisters. Diese Kennung ergibt sich bei Zahlungen im SEPA 
     ///  Raum im Regelfall aus der IBAN.

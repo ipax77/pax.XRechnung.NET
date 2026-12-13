@@ -5,14 +5,16 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Description>QuestPDF rendering of calculated invoices with validated Factur-X CII attachments.</Description>
+    <Description>miPDFlib rendering of calculated invoices with validated Factur-X CII attachments.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="miPDFlib" Version="1.9.0" />
     <ProjectReference Include="../pax.XRechnung.NET/pax.XRechnung.NET.csproj" />
     <ProjectReference Include="../pax.XRechnung.CII/pax.XRechnung.CII.csproj" />
-    <EmbeddedResource Include="factur-x-metadata.xml" LogicalName="pax.XRechnung.Pdf.factur-x-metadata.xml" />
+    <EmbeddedResource Include="Fonts/*.ttf" LogicalName="pax.XRechnung.Pdf.Fonts.%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Invoice.PdfProbe" />
   </ItemGroup>
 </Project>

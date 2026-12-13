@@ -1,0 +1,9 @@
+ZUGFeRD 2.6 / Factur-X 1.10.0
+Copyright 2026 FNFE-MPE | FeRD. Technical appendices copyright AWV e.V., FNFE 2012-2026.
+
+Source: FeRD English information package, 2 December 2026
+https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-english
+
+The validation resources are unchanged. See Documentation/0_FACTUR-X_1.10.0_EN.pdf
+page 4 in the original distribution for the disclaimer and Apache 2.0 terms.
+This attribution was prepared for the library. It is not a publisher-supplied NOTICE file.

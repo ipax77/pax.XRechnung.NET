@@ -16,7 +16,7 @@ public class InvoiceAnnotationDto : InvoiceDetails, IInvoiceBaseDto
     [Required]
     public string GlobalTaxScheme { get; set; } = "VAT";
     [Required]
-    public double GlobalTax { get; set; } = 19.0;
+    public decimal GlobalTax { get; set; } = 19.0m;
     [Required]
     public string Id { get; set; } = string.Empty;
     [Required]

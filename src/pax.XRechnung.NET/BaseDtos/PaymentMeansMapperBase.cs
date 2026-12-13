@@ -22,6 +22,7 @@ public abstract class PaymentMeansMapperBase<T> where T : IPaymentMeansBaseDto, 
         };
         if (dto is PaymentDetails details)
         {
+            details.IsProprietary = xmlPayment.PayeeFinancialAccount?.IsProprietary == true;
             details.PaymentMeansText = xmlPayment.PaymentMeansText;
             details.PaymentId = xmlPayment.PaymentId;
             details.PaymentCardInformation = xmlPayment.PaymentCardInformation;
@@ -46,6 +47,7 @@ public abstract class PaymentMeansMapperBase<T> where T : IPaymentMeansBaseDto, 
             PaymentMandate = details?.PaymentMandate,
             PayeeFinancialAccount = string.IsNullOrWhiteSpace(dto.Iban) ? null : new()
             {
+                IsProprietary = details?.IsProprietary == true,
                 Id = new() { Content = dto.Iban },
                 Name = InvoiceMapperUtils.GetNullableString(dto.Name),
                 FinancialInstitutionBranch = string.IsNullOrEmpty(dto.Bic) ? null : new()

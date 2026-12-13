@@ -6,6 +6,10 @@ namespace pax.XRechnung.NET.XmlModels;
 /// <summary>Reference to a project, contract, tender, receipt or despatch.</summary>
 public class XmlReference
 {
+    /// <summary>CII project name. UBL ProjectReference carries only the ID.</summary>
+    [XmlIgnore]
+    public string? ProjectName { get; set; }
+
     /// <summary>Referenced identifier.</summary>
     [XmlElement("ID", Namespace = XmlInvoiceWriter.CommonBasicComponents)]
     public Identifier Id { get; set; } = new();

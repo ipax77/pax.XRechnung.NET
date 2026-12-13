@@ -21,7 +21,7 @@ public class BuyerAnnotationDto : PartyDetails, IPartyBaseDto
     [Required]
     public string RegistrationName { get; set; } = string.Empty;
     public string? CompanyId { get; set; }
-    [Required]
+    [TargetRequired(InvoiceFields.BuyerReferences)]
     public string BuyerReference { get; set; } = string.Empty;
 }
 

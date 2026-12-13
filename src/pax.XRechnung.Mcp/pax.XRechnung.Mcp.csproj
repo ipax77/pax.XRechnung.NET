@@ -9,8 +9,8 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>pax-invoice-mcp</ToolCommandName>
     <PackageId>pax.XRechnung.Mcp</PackageId>
-    <Version>0.1.0-preview.2</Version>
-    <PackageReleaseNotes>Bundles pax.XRechnung.NET 0.4.0. UBL validation now checks payment terms or a due date for positive balances, delivery postcodes made up of symbols, and invalid EM email endpoints. MCP tool schemas are unchanged.</PackageReleaseNotes>
+    <Version>0.1.0-preview.3</Version>
+    <PackageReleaseNotes>MIT license. Bundles pax.XRechnung.NET 0.5.0 and uses miPDFlib for Factur-X PDFs. Remove the deprecated --questpdf-license option before the next preview.</PackageReleaseNotes>
     <SelfContained>false</SelfContained>
     <PublishTrimmed>false</PublishTrimmed>
     <PublishAot>false</PublishAot>
@@ -20,7 +20,7 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
@@ -29,6 +29,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../pax.XRechnung.Pdf/miPDFlib/*" Pack="true" PackagePath="notices/miPDFlib/" />
+    <None Include="../pax.XRechnung.Pdf/Fonts/OFL.txt" Pack="true" PackagePath="notices/Lato/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../pax.XRechnung.NET/Resources/Schematrons/XRechnung-2026-08-31/*.txt"
           Pack="true" PackagePath="notices/XRechnung-2026-08-31/" />

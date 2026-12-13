@@ -8,7 +8,7 @@ public interface IInvoiceBaseDto
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
     string GlobalTaxCategory { get; set; }
     string GlobalTaxScheme { get; set; }
-    double GlobalTax { get; set; }
+    decimal GlobalTax { get; set; }
     string Id { get; set; }
     DateTime IssueDate { get; set; }
     DateTime? DueDate { get; set; }
@@ -20,7 +20,7 @@ public interface IInvoiceBaseDto
     IPartyBaseDto BuyerParty { get; set; }
     IPaymentMeansBaseDto PaymentMeans { get; set; }
     string PaymentTermsNote { get; set; }
-    double PayableAmount { get; set; }
+    decimal PayableAmount { get; set; }
     List<IInvoiceLineBaseDto> InvoiceLines { get; set; }
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 }
@@ -45,7 +45,7 @@ public partial class InvoiceBaseDto : InvoiceDetails, IInvoiceBaseDto
     /// <summary>
     /// Default tax rate for new lines
     /// </summary>
-    public double GlobalTax { get; set; } = 19.0;
+    public decimal GlobalTax { get; set; } = 19.0m;
     /// <summary>
     /// Eine eindeutige Kennung der Rechnung, die diese im System des Verkäufers identifiziert.
     /// </summary>

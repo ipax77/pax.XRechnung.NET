@@ -71,13 +71,15 @@ public sealed record InvoicePayment
     public string? Reference { get; init; }
 }
 
-/// <summary>Explicit VAT treatment. The initial scope supports category S with a positive rate.</summary>
+/// <summary>Explicit VAT treatment. Drafts also support exempt supplies with a reason.</summary>
 public sealed record InvoiceVat
 {
     /// <summary>UNTDID 5305 category; never inferred from the rate.</summary>
     public string CategoryCode { get; init; } = string.Empty;
-    /// <summary>VAT percentage in the interval (0, 100].</summary>
+    /// <summary>Positive percentage for S, zero for E.</summary>
     public decimal Rate { get; init; }
+    /// <summary>BT-120, shared by all exempt supplies in a draft.</summary>
+    public string? ExemptionReason { get; init; }
 }
 
 /// <summary>A positive quantity at a nonnegative net unit price; price base quantity is one.</summary>

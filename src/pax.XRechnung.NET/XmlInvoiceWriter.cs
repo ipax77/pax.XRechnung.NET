@@ -115,7 +115,9 @@ public static class XmlInvoiceWriter
     /// </summary>
     /// <param name="invoice"></param>
     /// <returns></returns>
-    public static string Serialize(XmlInvoice invoice)
+    public static string Serialize(XmlInvoice invoice) => SerializeUbl(invoice);
+
+    internal static string SerializeUbl(UblInvoiceXml invoice)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var xml = SerializeToXDocument(invoice, GetNamespaces());
@@ -134,10 +136,10 @@ public static class XmlInvoiceWriter
            .Remove();
     }
 
-    private static XDocument SerializeToXDocument(XmlInvoice invoice, XmlSerializerNamespaces namespaces)
+    private static XDocument SerializeToXDocument(UblInvoiceXml invoice, XmlSerializerNamespaces namespaces)
     {
         using var stream = new MemoryStream();
-        var serializer = new XmlSerializer(typeof(XmlInvoice));
+        var serializer = new XmlSerializer(invoice is XmlInvoice ? typeof(XmlInvoice) : typeof(UblInvoiceXml));
         serializer.Serialize(stream, invoice, namespaces);
         stream.Seek(0, SeekOrigin.Begin);
         var xDocument = XDocument.Load(stream);

@@ -3,9 +3,12 @@
 This tool includes the .NET dependencies identified in its `.deps.json` file.
 Their licenses remain applicable independently of the repository LICENSE.
 
-- QuestPDF: https://www.questpdf.com/license/ — select the license applicable to
-  your use with `--questpdf-license`. The Community default is not an entitlement.
-- SaxonCS-HE: https://www.saxonica.com/ — see the bundled Saxon notice.
+- [miPDFlib](https://github.com/Mibuw/miPDFlib) (Apache-2.0). See
+  `notices/miPDFlib/LICENSE` and `notices/miPDFlib/NOTICE`.
+- [Lato](https://github.com/google/fonts/tree/main/ofl/lato) Regular, SemiBold
+  and Bold (SIL Open Font License 1.1). See `notices/Lato/OFL.txt`.
+- PdfPig (optional PDF integration) https://github.com/UglyToad/PdfPig (Apache-2.0).
+- SaxonCS-HE: https://www.saxonica.com/ â€” see the bundled Saxon notice.
 - ModelContextProtocol: https://github.com/modelcontextprotocol/csharp-sdk (Apache-2.0).
 - Microsoft.Extensions and System packages: https://github.com/dotnet (MIT).
 - HtmlAgilityPack: https://github.com/zzzprojects/html-agility-pack (MIT).

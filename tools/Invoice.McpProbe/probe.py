@@ -45,8 +45,7 @@ class StdioClient:
     def __init__(self, command: list[str], output: Path):
         self.stderr = (output / "host-stderr.txt").open("w", encoding="utf-8")
         self.process = subprocess.Popen(
-            [*command, "--output-directory", str((output / "host-files").resolve()),
-             "--questpdf-license", "Community"],
+            [*command, "--output-directory", str((output / "host-files").resolve())],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr,
             text=True, encoding="utf-8", bufsize=1,
         )

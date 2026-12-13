@@ -59,6 +59,11 @@ public sealed class InvoiceRoundTripTests
     public async Task StandardInvoicePreservesValuesAndValidates(string name)
     {
         var original = Fixture(name);
+        var semantic = InvoiceReader.ReadModel(original.ToString());
+        Assert.IsNotNull(semantic.Model, string.Join("\n", semantic.Diagnostics));
+        var output = InvoiceWriter.Export(semantic.Model, InvoiceTargets.XRechnung.V302.Ubl);
+        Assert.IsNotNull(output.Xml, string.Join("\n", output.Diagnostics));
+        Compare(original.Root!, XDocument.Parse(output.Xml).Root!, "semantic");
         var invoice = Read(original);
         var mapper = new InvoiceMapper();
         var annotated = new InvoiceAnnotationMapper();
@@ -222,6 +227,49 @@ public sealed class InvoiceRoundTripTests
         Assert.HasCount(2, root.Descendants(Cac + "CommodityClassification").Elements(Cbc + "ItemClassificationCode"));
         Assert.AreEqual("v1", (string?)root.Descendants(Cbc + "ItemClassificationCode").First().Attribute("listVersionID"));
         Assert.AreEqual(10.1234567890123456789m, result.InvoiceLines.Single().PriceDetails.PriceAmount.Value);
+    }
+
+    [TestMethod]
+    public void DecimalPricesAndTaxStayBelowRoundingMidpointsAcrossDtoMappings()
+    {
+        var dto = BaseDtoExtensionTests.GetInvoiceBaseDto();
+        var line = dto.InvoiceLines.Single();
+        line.Quantity = 1.00000000000000001m;
+        line.UnitPrice = 1.0049999999999999m;
+        dto.GlobalTax = 19.4999999999999999m;
+
+        var custom = new InvoiceExtendedMapper();
+        var xml = custom.ToXml(dto);
+        Assert.AreEqual(1.00m, xml.InvoiceLines.Single().LineExtensionAmount.Value);
+        Assert.AreEqual(0.19m, xml.TaxTotal.TaxAmount.Value);
+
+        IInvoiceBaseDto[] invoices =
+        [
+            custom.FromXml(xml),
+            new InvoiceMapper().FromXml(xml),
+            new InvoiceAnnotationMapper().FromXml(xml)
+        ];
+        foreach (var invoice in invoices)
+        {
+            var imported = invoice.InvoiceLines.Single();
+            Assert.AreEqual(line.Quantity, imported.Quantity);
+            Assert.AreEqual(line.UnitPrice, imported.UnitPrice);
+            Assert.AreEqual(1.00m, imported.LineTotal);
+            Assert.AreEqual(dto.GlobalTax, invoice.GlobalTax);
+            Assert.AreEqual(1.19m, invoice.PayableAmount);
+        }
+    }
+
+    [TestMethod]
+    public void EditingLargeDeclaredBalancePreservesIndividualCents()
+    {
+        var xml = SchematronValidationTests.GetStandardXmlInvoice();
+        xml.LegalMonetaryTotal.PayableAmount.Value = 1000000000000000.01m;
+        var dto = new InvoiceMapper().FromXml(xml);
+
+        Assert.AreEqual(1000000000000000.01m, dto.PayableAmount);
+        dto.PayableAmount += 0.01m;
+        Assert.AreEqual(1000000000000000.02m, dto.LegalMonetaryTotal!.PayableAmount.Value);
     }
 
     [TestMethod]

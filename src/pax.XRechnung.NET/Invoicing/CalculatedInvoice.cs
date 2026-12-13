@@ -32,7 +32,11 @@ public sealed record CalculatedInvoiceLine(InvoiceLineInput Input, decimal NetAm
 /// <param name="Rate">VAT percentage.</param>
 /// <param name="TaxableAmount">Sum of rounded lines and document adjustments in this category/rate.</param>
 /// <param name="TaxAmount">Taxable amount times rate, rounded to two decimals.</param>
-public sealed record InvoiceVatBreakdown(string CategoryCode, decimal Rate, decimal TaxableAmount, decimal TaxAmount);
+public sealed record InvoiceVatBreakdown(string CategoryCode, decimal Rate, decimal TaxableAmount, decimal TaxAmount)
+{
+    /// <summary>BT-120 for exempt supplies.</summary>
+    public string? ExemptionReason { get; init; }
+}
 
 /// <summary>Invoice totals, all rounded to two decimals.</summary>
 /// <param name="LineNetTotal">Sum of rounded line net amounts.</param>
@@ -52,7 +56,15 @@ public sealed record InvoiceTotals(decimal LineNetTotal, decimal AllowanceTotal,
 public sealed record InvoiceDiagnostic(string Code, string Path, string Message)
 {
     /// <summary>Input errors prevent snapshot creation.</summary>
-    public string Severity { get; } = "error";
+    public string Severity { get; init; } = "error";
+    /// <summary>Stage that emitted the finding.</summary>
+    public InvoiceStage Stage { get; init; }
+    /// <summary>EN 16931 business term or group, when known.</summary>
+    public string? Term { get; init; }
+    /// <summary>Original validator location, when supplied.</summary>
+    public string? XmlPath { get; init; }
+    /// <summary>Original validator rule, when supplied.</summary>
+    public string? RuleId { get; init; }
 }
 
 /// <summary>Calculation outcome. Invalid input never produces a usable invoice snapshot.</summary>

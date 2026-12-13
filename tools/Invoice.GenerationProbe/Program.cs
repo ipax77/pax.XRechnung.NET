@@ -7,7 +7,6 @@ using pax.XRechnung.NET;
 using pax.XRechnung.NET.Invoicing;
 using pax.XRechnung.NET.tests;
 using pax.XRechnung.Pdf;
-using QuestPDF.Infrastructure;
 
 if (args.Contains("--help", StringComparer.Ordinal) || args.Length > 2)
 {
@@ -31,9 +30,6 @@ var json = new JsonSerializerOptions
 };
 try
 {
-    QuestPDF.Settings.License = LicenseType.Community; // This open-source probe; each consumer must select its applicable license.
-    QuestPDF.Settings.UseSystemFonts = false;
-    QuestPDF.Settings.ThrowOnMissingTextGlyphs = true;
     Directory.CreateDirectory(output);
     var samples = args.Length == 2
         ? new[] { (Name: "custom", Input: JsonSerializer.Deserialize<InvoiceInput>(File.ReadAllText(args[1]), json)) }
@@ -65,6 +61,8 @@ try
         File.WriteAllBytes(Path.Combine(directory, "factur-x.xml"), ciiBytes);
         WriteJson(Path.Combine(directory, "snapshot.json"), invoice);
         var pdf = InvoicePdfRenderer.Render(invoice);
+        if (!InvoicePdfRenderer.ExtractInvoice(pdf).AsSpan().SequenceEqual(ciiBytes))
+            throw new InvalidDataException("Embedded invoice differs from the validated CII.");
         File.WriteAllBytes(Path.Combine(directory, "invoice.pdf"), pdf);
         reports.Add(new
         {
@@ -95,7 +93,7 @@ try
     {
         stage = "2: rich invoice generation", generatedAtUtc = DateTimeOffset.UtcNow,
         runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
-        questPdfPackage = "2026.9.2", samples = reports,
+        miPdfPackage = "1.9.0", samples = reports,
         mcpHost = "not implemented in stage 2", success = !failed
     });
     return failed ? 1 : 0;

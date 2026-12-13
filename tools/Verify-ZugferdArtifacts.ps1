@@ -24,6 +24,21 @@ try {
         if ($officialHash -ne $copiedHash) { throw "Official artifact mismatch: $($entry.FullName)" }
         [pscustomobject]@{ Path = $entry.FullName; SHA256 = $officialHash; Match = $true }
     }
+    $fixtures = Join-Path $PSScriptRoot '../src/pax.XRechnung.NET.tests/Resources/zugferd'
+    foreach ($manifest in @((Join-Path $fixtures 'examples.sha256'), (Join-Path $resourceDirectory 'profiles.sha256'))) {
+        $base = Split-Path $manifest
+        foreach ($record in Get-Content -LiteralPath $manifest) {
+            $hash, $relative = $record -split '  ', 2
+            $stream = $zip.GetEntry($relative).Open()
+            try { $official = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            if ($hash -ne $official -or (Get-FileHash -LiteralPath (Join-Path $base $relative)).Hash -ne $hash) {
+                throw "Manifest or file differs from official ZIP entry $relative"
+            }
+        }
+        Write-Output "Verified $manifest against the publisher archive."
+    }
+
     # Walk import/include/redefine paths from the official root, rather than assuming a dependency count.
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $pending = [Collections.Generic.Queue[string]]::new()

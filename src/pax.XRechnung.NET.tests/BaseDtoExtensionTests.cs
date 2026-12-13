@@ -13,7 +13,7 @@ public class BaseDtoExtensionTests
         {
             GlobalTaxCategory = "S",
             GlobalTaxScheme = "VAT",
-            GlobalTax = 19.0,
+            GlobalTax = 19.0m,
             Id = "1",
             IssueDate = DateTime.UtcNow,
             InvoiceTypeCode = "380",
@@ -50,14 +50,14 @@ public class BaseDtoExtensionTests
                 PaymentMeansTypeCode = "30",
             },
             PaymentTermsNote = "Zahlbar innerhalb 14 Tagen nach Erhalt der Rechnung.",
-            PayableAmount = 119.0,
+            PayableAmount = 119.0m,
             InvoiceLines = [
                 new InvoiceLineExtendedDto()
                 {
                     Id = "1",
-                    Quantity = 1.0,
+                    Quantity = 1.0m,
                     QuantityCode = "HUR",
-                    UnitPrice = 100.0,
+                    UnitPrice = 100.0m,
                     Name = "Test Job"
                 }
             ]
@@ -137,7 +137,7 @@ public class InvoiceLineExtendedMapper : InvoiceLineMapperBase<InvoiceLineExtend
                                          string currencyId,
                                          string taxCategory,
                                          string taxScheme,
-                                         double tax)
+                                         decimal tax)
     {
         var xmlLine = base.ToXml(dtoLine, currencyId, taxCategory, taxScheme, tax);
         if (dtoLine is InvoiceLineExtendedDto extDtoLine)
@@ -157,7 +157,7 @@ public class InvoiceExtendedDto : IInvoiceBaseDto
 {
     public string GlobalTaxCategory { get; set; } = "S";
     public string GlobalTaxScheme { get; set; } = "VAT";
-    public double GlobalTax { get; set; } = 19.0;
+    public decimal GlobalTax { get; set; } = 19.0m;
     public string Id { get; set; } = string.Empty;
     public DateTime IssueDate { get; set; }
     public DateTime? DueDate { get; set; }
@@ -169,7 +169,7 @@ public class InvoiceExtendedDto : IInvoiceBaseDto
     public PartyBaseDto BuyerParty { get; set; } = new PartyBaseDto();
     public PaymentMeansBaseDto PaymentMeans { get; set; } = new PaymentMeansBaseDto();
     public string PaymentTermsNote { get; set; } = string.Empty;
-    public double PayableAmount { get; set; }
+    public decimal PayableAmount { get; set; }
     public List<InvoiceLineExtendedDto> InvoiceLines { get; set; } = [];
 
     IPartyBaseDto IInvoiceBaseDto.SellerParty { get => SellerParty; set => SellerParty = (PartyBaseDto)value; }
@@ -191,15 +191,15 @@ public class InvoiceLineExtendedDto : IInvoiceLineBaseDto
 {
     public string Id { get; set; } = string.Empty;
     public string? Note { get; set; }
-    public double Quantity { get; set; }
+    public decimal Quantity { get; set; }
     public string QuantityCode { get; set; } = "HUR";
-    public double UnitPrice { get; set; }
+    public decimal UnitPrice { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
     public string? Description { get; set; }
     public string Name { get; set; } = string.Empty;
     public List<ItemAttributeDto> Attributes { get; set; } = [];
-    public double LineTotal => Math.Round(UnitPrice * Quantity, 2);
+    public decimal LineTotal => Math.Round(UnitPrice * Quantity, 2);
 }
 
 public class ItemAttributeDto

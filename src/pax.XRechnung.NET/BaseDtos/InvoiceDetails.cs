@@ -5,6 +5,16 @@ namespace pax.XRechnung.NET.BaseDtos;
 /// <summary>Header and declared totals shared by the default and annotated DTOs.</summary>
 public abstract class InvoiceDetails
 {
+    /// <summary>BT-120 for new invoices with exempt VAT. Imports keep the declared breakdown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExemptionReason { get; set; }
+
+    /// <summary>True when the imported invoice had no BG-16. Older JSON retains its payment instruction.</summary>
+    public bool OmitPaymentInstructions { get; set; }
+
+    /// <summary>Extended CII advance payments.</summary>
+    public List<XmlAdvancePayment> AdvancePayments { get; set; } = [];
+
     /// <summary>Specification identifier.</summary>
     public string CustomizationId { get; set; } = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
 
@@ -62,15 +72,15 @@ public abstract class InvoiceDetails
     /// <summary>Document allowances and charges.</summary>
     public List<XmlAllowanceCharge> AllowanceCharges { get; set; } = [];
 
-    /// <summary>Legacy double view of the declared balance. Use LegalMonetaryTotal for exact amounts.</summary>
-    public double PayableAmount
+    /// <summary>Balance due, kept in sync with the declared monetary total when present.</summary>
+    public decimal PayableAmount
     {
-        get => LegalMonetaryTotal is null ? field : (double)LegalMonetaryTotal.PayableAmount.Value;
+        get => LegalMonetaryTotal?.PayableAmount.Value ?? field;
         set
         {
             field = value;
-            if (LegalMonetaryTotal is not null && (double)LegalMonetaryTotal.PayableAmount.Value != value)
-                LegalMonetaryTotal.PayableAmount.Value = (decimal)value;
+            if (LegalMonetaryTotal is not null)
+                LegalMonetaryTotal.PayableAmount.Value = value;
         }
     }
 
@@ -134,6 +144,9 @@ public abstract class PartyDetails
 /// <summary>Payment instruction details.</summary>
 public abstract class PaymentDetails
 {
+    /// <summary>True for a proprietary CII creditor account number.</summary>
+    public bool IsProprietary { get; set; }
+
     /// <summary>Payment means text.</summary>
     public string? PaymentMeansText { get; set; }
 
@@ -163,7 +176,7 @@ public abstract class DocumentReferenceDetails
 /// <summary>Exact line values and item details.</summary>
 public abstract class InvoiceLineDetails
 {
-    /// <summary>Invoiced quantity without conversion to double.</summary>
+    /// <summary>Invoiced quantity shared with the DTO's Quantity property.</summary>
     public decimal ExactQuantity
     {
         get;
@@ -174,7 +187,7 @@ public abstract class InvoiceLineDetails
         }
     }
 
-    /// <summary>Net price without conversion to double.</summary>
+    /// <summary>Net price shared with the DTO's UnitPrice property.</summary>
     public decimal ExactUnitPrice
     {
         get;
@@ -193,6 +206,9 @@ public abstract class InvoiceLineDetails
 
     /// <summary>Gross price and discount already reflected in the net price.</summary>
     public XmlAllowanceCharge? PriceDiscount { get; set; }
+
+    /// <summary>CII gross price when supplied without a discount.</summary>
+    public Amount? GrossPrice { get; set; }
 
     /// <summary>Line allowances and charges.</summary>
     public List<XmlAllowanceCharge> Allowances { get; set; } = [];

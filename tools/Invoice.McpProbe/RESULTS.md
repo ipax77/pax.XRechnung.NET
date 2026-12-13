@@ -1,11 +1,29 @@
-# Stage 3 results — 2026-12-01
+# MCP preview 3 with miPDFlib 1.9.0
+
+Verified on 2026-12-13 with .NET 10.0.16 on Windows x64. All 390 core
+and 28 MCP tests passed in Release. The local `0.1.0-preview.3` tool
+package declared MIT and included the license, third-party notices and
+managed PDF renderer. The package check found no QuestPDF binaries or
+dependencies. A legacy client using `--questpdf-license` connected
+successfully and received a deprecation warning on stderr.
+
+The isolated tool installation and both cold and warm `dnx` launches
+generated, validated and retrieved all three sample invoices. The installed
+tool's PDFs passed all 980 independent checks, including validation with
+veraPDF 1.30.4 under the PDF/A-3b profile. This run used the scripted client.
+No package was published.
+
+See the [reproduction instructions](README.md). The following results were
+recorded before the migration and describe the former renderer.
+
+## Historical QuestPDF results from 2026-12-01
 
 Status: **implemented and verified locally on Windows x64**. The stdio host
 exposes `generate_invoice` and `validate_invoice`, delegates to the existing
 invoice services, and returns files through local paths and MCP resources.
 Stages 1 and 2 were committed first as `dba94da`.
 
-## Protocol and service proof
+### Protocol and service proof
 
 The host uses `ModelContextProtocol` 2.4.0, Microsoft.Extensions.Hosting 10.0.15,
 and the existing QuestPDF 2026.9.2 integration. It targets .NET 10; local checks
@@ -35,7 +53,7 @@ This stage-3 proof demonstrates a scripted agent/client workflow. The subsequent
 LM Studio's local API; client UI behavior remains unverified. No model or remote
 service is part of the host implementation.
 
-## Artifact proof
+### Artifact proof
 
 The independent inspector ran against the exact files retrieved through MCP,
 including PDFs after embedding and metadata processing. These were compared
@@ -74,7 +92,7 @@ not invoke veraPDF. The passing external results above apply to these retained
 samples. They are separate XML, PDF/A, selected container-metadata, and content
 checks, not a blanket claim of complete hybrid-invoice certification.
 
-## Tests and retained evidence
+### Tests and retained evidence
 
 **184 tests passed, zero failed or skipped:** 161 existing core/rich-invoice tests
 and 23 new MCP tests. The solution builds with zero warnings and errors. The

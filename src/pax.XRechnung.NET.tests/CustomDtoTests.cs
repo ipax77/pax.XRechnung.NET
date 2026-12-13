@@ -13,7 +13,7 @@ public class CustomDtoTests
         {
             GlobalTaxCategory = "S",
             GlobalTaxScheme = "VAT",
-            GlobalTax = 19.0,
+            GlobalTax = 19.0m,
             Id = "1",
             IssueDate = DateTime.UtcNow,
             InvoiceTypeCode = "380",
@@ -50,14 +50,14 @@ public class CustomDtoTests
                 PaymentMeansTypeCode = "30",
             },
             PaymentTermsNote = "Zahlbar innerhalb 14 Tagen nach Erhalt der Rechnung.",
-            PayableAmount = 119.0,
+            PayableAmount = 119.0m,
             InvoiceLines = [
                 new InvoiceLineAnnotationDto()
                 {
                     Id = "1",
-                    Quantity = 1.0,
+                    Quantity = 1.0m,
                     QuantityCode = "HUR",
-                    UnitPrice = 100.0,
+                    UnitPrice = 100.0m,
                     Name = "Test Job"
                 }
             ]
@@ -109,9 +109,9 @@ public class CustomDtoTests
         invoiceAnnDto.InvoiceLines.Add(new()
         {
             Id = "2",
-            Quantity = 2.0,
+            Quantity = 2.0m,
             QuantityCode = "HUR",
-            UnitPrice = 100.0,
+            UnitPrice = 100.0m,
             Name = "Test Job 2"
         });
         var mapper = new MyCustomInvoiceMapper();

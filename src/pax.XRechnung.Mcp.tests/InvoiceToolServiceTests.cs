@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pax.XRechnung.CII;
 using pax.XRechnung.NET.tests;
-using QuestPDF.Infrastructure;
 
 namespace pax.XRechnung.Mcp.tests;
 
@@ -150,7 +149,6 @@ public sealed class InvoiceToolServiceTests
     [TestMethod]
     public async Task Artifact_store_detects_changed_content_and_does_not_import_previous_outputs()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
         var directory = McpTestSupport.CreateOutputDirectory("artifact-integrity");
         var store = new ArtifactStore(directory);
         var response = await new InvoiceToolService(store).GenerateAsync(McpTestSupport.Element(McpTestSupport.Sample()), CancellationToken.None);

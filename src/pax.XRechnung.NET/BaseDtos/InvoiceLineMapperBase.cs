@@ -17,7 +17,9 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
         {
             Id = xmlLine.Id.Content,
             Note = InvoiceMapperUtils.GetNullableString(xmlLine.Note),
+            Quantity = xmlLine.InvoicedQuantity.Value,
             QuantityCode = xmlLine.InvoicedQuantity.UnitCode ?? string.Empty,
+            UnitPrice = xmlLine.PriceDetails.PriceAmount.Value,
             StartDate = xmlLine.InvoicePeriod?.StartDate is null ? null
                 : InvoiceMapperUtils.GetDateTime(xmlLine.InvoicePeriod.StartDate?.Value,
                     xmlLine.InvoicePeriod.StartTime?.Value),
@@ -29,11 +31,10 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
         };
         if (dto is InvoiceLineDetails details)
         {
-            details.ExactQuantity = xmlLine.InvoicedQuantity.Value;
-            details.ExactUnitPrice = xmlLine.PriceDetails.PriceAmount.Value;
             details.LineExtensionAmount = xmlLine.LineExtensionAmount.Value;
             details.PriceBaseQuantity = xmlLine.PriceDetails.PriceBaseQuantity;
             details.PriceDiscount = xmlLine.PriceDetails.AllowanceCharge;
+            details.GrossPrice = xmlLine.PriceDetails.GrossPrice;
             details.Allowances = xmlLine.Allowances;
             details.BuyerAccountingReference = xmlLine.BuyerAccountingReference;
             details.OrderLineReference = xmlLine.OrderLineReference;
@@ -46,11 +47,6 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
             details.CommodityClassifications = xmlLine.Item.CommodityClassifications;
             details.Attributes = xmlLine.Item.Attributes;
         }
-        else
-        {
-            dto.Quantity = (double)xmlLine.InvoicedQuantity.Value;
-            dto.UnitPrice = (double)xmlLine.PriceDetails.PriceAmount.Value;
-        }
         return dto;
     }
 
@@ -62,12 +58,12 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
         string currencyId,
         string taxCategory,
         string taxScheme,
-        double tax)
+        decimal tax)
     {
         ArgumentNullException.ThrowIfNull(dtoLine);
         var details = dtoLine as InvoiceLineDetails;
-        var quantity = details?.ExactQuantity ?? (decimal)dtoLine.Quantity;
-        var price = details?.ExactUnitPrice ?? (decimal)dtoLine.UnitPrice;
+        var quantity = dtoLine.Quantity;
+        var price = dtoLine.UnitPrice;
         var lineTotal = details?.NetAmount ?? InvoiceMapperUtils.RoundAmount(quantity * price);
 
         return new XmlInvoiceLine
@@ -80,7 +76,8 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
             {
                 PriceAmount = new() { Value = price, CurrencyID = currencyId },
                 PriceBaseQuantity = details?.PriceBaseQuantity,
-                AllowanceCharge = details?.PriceDiscount
+                AllowanceCharge = details?.PriceDiscount,
+                GrossPrice = details?.GrossPrice
             },
             InvoicePeriod = InvoiceMapperUtils.GetXmlPeriod(dtoLine.StartDate, dtoLine.EndDate),
             Allowances = details?.Allowances ?? [],
@@ -100,7 +97,7 @@ public abstract class InvoiceLineMapperBase<T> where T : IInvoiceLineBaseDto, ne
                 ClassifiedTaxCategory = details?.ClassifiedTaxCategory ?? new()
                 {
                     Id = new() { Content = taxCategory },
-                    Percent = taxCategory == "O" ? null : (decimal)tax,
+                    Percent = taxCategory == "O" ? null : tax,
                     TaxScheme = new() { Id = new() { Content = taxScheme } }
                 }
             }
