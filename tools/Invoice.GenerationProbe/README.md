@@ -11,7 +11,7 @@ The original simplified DTO/mapping API remains available.
 | --- | --- |
 | `src/pax.XRechnung.NET` | `Invoicing` input model, validation, decimal calculator, immutable snapshot and UBL mapping |
 | `src/pax.XRechnung.CII` | CII writer and the validated two-format generation service |
-| `src/pax.XRechnung.Pdf` | Optional QuestPDF 2026.9.2 renderer and Factur-X packaging |
+| `src/pax.XRechnung.Pdf` | Optional miPDFlib 1.9.0 renderer and Factur-X packaging |
 | `tools/Invoice.GenerationProbe` | Reproducible local JSON-to-artifacts demonstration |
 
 The optional PDF project now includes PdfPig 0.1.16 for
@@ -21,9 +21,9 @@ The independent Python verifier also extracts the attachment. See the
 [combined release results](../../docs/compatibility-0.5.0.md).
 
 The new integrations are project references in this POC, not published NuGet
-packages. The core library references neither integration, QuestPDF nor MCP.
-The new integration projects are included in the solution build. Tests reference
-CII but do not load QuestPDF; the probe exercises the native renderer separately.
+packages. The core library references neither integration, miPDFlib nor MCP.
+The core tests reference CII. The MCP tests and generation probe exercise the
+managed PDF renderer.
 
 For core-only calculation and UBL generation:
 
@@ -67,7 +67,6 @@ Optional PDF generation uses the same snapshot:
 ```csharp
 using pax.XRechnung.Pdf;
 
-// Configure the QuestPDF license appropriate to your application before rendering.
 var pdf = InvoicePdfRenderer.Render(result.Invoice!);
 File.WriteAllBytes("invoice.pdf", pdf);
 ```
@@ -75,11 +74,9 @@ File.WriteAllBytes("invoice.pdf", pdf);
 The PDF integration generates deterministic CII from that snapshot, validates it,
 and embeds those exact bytes. Independent extraction checks verify that these
 bytes equal the CII returned by the two-format service. This avoids accepting an
-unrelated externally supplied XML attachment. Rendering sets no global license
-or font settings; the probe chooses the Community license for this open-source
-repository, disables system fonts and enables missing-glyph errors. Each
-consumer must review [QuestPDF's applicable license](https://www.questpdf.com/license/).
-The integration's MIT license does not replace QuestPDF's terms.
+unrelated externally supplied XML attachment. Rendering uses embedded Lato fonts and
+requires no global configuration. The PDF integration fails on unsupported
+characters. See [fonts and licensing](../Invoice.PdfProbe/README.md#fonts-and-licensing).
 
 ## Input and calculation contract
 
@@ -170,7 +167,7 @@ XML or PDF. The output directory must be empty or absent to preserve earlier
 evidence. The probe does not send, upload or automatically number invoices.
 
 Independent PDF verification uses the stage-1 Python dependency and a locally
-installed veraPDF CLI. Follow [the stage-1 setup](../Invoice.QuestPdfProbe/README.md#reproduce)
+installed veraPDF CLI. Follow [the stage-1 setup](../Invoice.PdfProbe/README.md#reproduce)
 if those tools are not already available:
 
 ```powershell
@@ -187,7 +184,7 @@ Text extraction cannot prove visual alignment or clipping; inspect every rendere
 page. Omitting veraPDF explicitly leaves PDF/A validity unverified.
 
 The same Factur-X conventions and licensing/deployment constraints established
-by [stage 1](../Invoice.QuestPdfProbe/README.md#container-conventions) apply.
+by [stage 1](../Invoice.PdfProbe/README.md#container-conventions) apply.
 Windows x64 is the tested deployment. Linux/macOS, trimming/AOT and standalone
 publication remain unverified. Local test execution needs loopback networking
 for the test host and the existing HTTP validator test; invoice generation and

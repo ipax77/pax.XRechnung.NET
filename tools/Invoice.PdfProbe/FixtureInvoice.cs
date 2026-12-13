@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace Invoice.QuestPdfProbe;
+namespace Invoice.PdfProbe;
 
 // A projection of the two controlled probe fixtures, not a general CII importer
 // or the future rich invoice model. Amounts come from validated XML unchanged.

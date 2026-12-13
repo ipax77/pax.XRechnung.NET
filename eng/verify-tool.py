@@ -74,14 +74,14 @@ def inspect_package(path, version, commit):
         require(metadata.findtext("{*}id") == PACKAGE, "Wrong package ID")
         require(metadata.findtext("{*}version") == version, "Wrong package version")
         license_node = metadata.find("{*}license")
-        require(license_node.get("type") == "file" and license_node.text == "LICENSE", "Wrong license")
+        require(license_node.get("type") == "expression" and license_node.text == "MIT", "Wrong license")
         require(metadata.find("{*}repository").get("commit") == commit, "Missing source commit")
         require(metadata.find("{*}packageTypes/{*}packageType").get("name") == "DotnetTool", "Not a tool package")
         prefix = "tools/net10.0/any/"
-        required = {"README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "notices/dependencies/dependency-licenses.json",
+        required = {"notices/miPDFlib/LICENSE", "notices/miPDFlib/NOTICE", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "notices/dependencies/dependency-licenses.json",
                     prefix + "DotnetToolSettings.xml", prefix + "pax.XRechnung.Mcp.runtimeconfig.json"}
         required.update(prefix + name + ".dll" for name in
-                        (PACKAGE, "pax.XRechnung.NET", "pax.XRechnung.CII", "pax.XRechnung.Pdf", "QuestPDF", "SaxonCS-HE"))
+                        (PACKAGE, "pax.XRechnung.NET", "pax.XRechnung.CII", "pax.XRechnung.Pdf", "MiPdf", "SaxonCS-HE"))
         require(required <= names, f"Missing package entries: {required - names}")
         core_version = ET.parse(CORE_PROJECT).findtext("PropertyGroup/Version")
         dependencies = json.loads(archive.read(prefix + PACKAGE + ".deps.json"))
@@ -92,9 +92,14 @@ def inspect_package(path, version, commit):
         runtime = json.loads(archive.read(prefix + "pax.XRechnung.Mcp.runtimeconfig.json"))["runtimeOptions"]
         require(runtime["framework"]["name"] == "Microsoft.NETCore.App" and
                 runtime["framework"]["version"].startswith("10."), "Expected framework-dependent .NET 10")
-        for rid in ("win-x64", "linux-x64"):
-            require(any(f"runtimes/{rid}/native/" in n and "questpdf" in n.lower() for n in names),
-                    f"Missing PDF native assets for {rid}")
+        require("miPDFlib/1.9.0" in dependencies["libraries"], "Missing miPDFlib dependency")
+        require(not any("questpdf" in n.lower() for n in names | dependencies["libraries"].keys()),
+                "Unexpected QuestPDF dependency or asset")
+        require(archive.read("notices/Lato/OFL.txt") == (ROOT / "src/pax.XRechnung.Pdf/Fonts/OFL.txt").read_bytes(),
+                "Missing or incorrect Lato license")
+        require(any(n.lower().startswith("notices/dependencies/mipdflib/") and n.endswith("-NOTICE")
+                    and archive.read(n) == archive.read("notices/miPDFlib/NOTICE") for n in names),
+                "Bundled miPDFlib notice differs from the restored package")
         require(archive.read("LICENSE") == (ROOT / "LICENSE").read_bytes(), "License file changed")
         require(any(n.startswith("notices/XRechnung-") for n in names) and
                 any(n.startswith("notices/Zugferd-") for n in names), "Missing validation notices")

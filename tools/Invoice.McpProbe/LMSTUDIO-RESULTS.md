@@ -1,4 +1,4 @@
-# Live Gemma trial — 2026-12-01
+# Historical Gemma trial with QuestPDF — 2026-12-01
 
 **A live local model successfully generated the complete sample invoice through
 the stdio MCP host after one correction to its structured-input mapping.**

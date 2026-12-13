@@ -23,13 +23,28 @@ public sealed class StdioInvoiceIntegrationTests
         new(new StdioClientTransportOptions
         {
             Command = "dotnet",
-            Arguments = [McpTestSupport.HostAssembly(), "--output-directory", directory,
-                "--questpdf-license", "Community"],
+            Arguments = [McpTestSupport.HostAssembly(), "--output-directory", directory],
             Name = "invoice-integration-test",
             WorkingDirectory = McpTestSupport.RepositoryRoot(),
             ShutdownTimeout = TimeSpan.FromSeconds(10),
             StandardErrorLines = onError
         });
+
+    [TestMethod]
+    public async Task Legacy_license_option_warns_on_stderr_and_still_starts()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var errors = new ConcurrentQueue<string>();
+        var transport = new StdioClientTransport(new StdioClientTransportOptions
+        {
+            Command = "dotnet",
+            Arguments = [McpTestSupport.HostAssembly(), "--output-directory",
+                McpTestSupport.CreateOutputDirectory("legacy-license"), "--questpdf-license", "Community"],
+            StandardErrorLines = errors.Enqueue
+        });
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: timeout.Token);
+        Assert.IsTrue(errors.Any(line => line.Contains("--questpdf-license is deprecated and ignored", StringComparison.Ordinal)));
+    }
 
     [TestMethod]
     public async Task Validate_invoice_reports_ubl_payment_postcode_and_endpoint_errors_over_stdio()
@@ -149,6 +164,7 @@ public sealed class StdioInvoiceIntegrationTests
             Assert.AreEqual(direct.UblXml, Encoding.UTF8.GetString(bytesByName["invoice.ubl.xml"]));
             Assert.AreEqual(direct.CiiXml, Encoding.UTF8.GetString(bytesByName["factur-x.xml"]));
             Assert.IsTrue(bytesByName["invoice.pdf"].AsSpan().StartsWith("%PDF-"u8));
+            CollectionAssert.AreEqual(bytesByName["factur-x.xml"], Pdf.InvoicePdfRenderer.ExtractInvoice(bytesByName["invoice.pdf"]));
             var resources = await client.ListResourcesAsync(cancellationToken: token);
             CollectionAssert.AreEquivalent(artifacts.Select(a => a.Uri).ToArray(), resources.Select(r => r.Uri).ToArray());
 

@@ -4,19 +4,18 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
-using Invoice.QuestPdfProbe;
+using Invoice.PdfProbe;
 using pax.XRechnung.NET;
-using QuestPDF.Fluent;
-using QuestPDF.Infrastructure;
+using pax.XRechnung.Pdf;
 
 if (args.Length > 1 || args.Contains("--help", StringComparer.Ordinal))
 {
-    Console.WriteLine("Usage: dotnet run --project tools/Invoice.QuestPdfProbe -- [output-directory]");
+    Console.WriteLine("Usage: dotnet run --project tools/Invoice.PdfProbe -- [output-directory]");
     Console.WriteLine("Generates official and layout-stress samples. Output directory must be empty or absent.");
     return args.Length > 1 ? 2 : 0;
 }
 
-var output = Path.GetFullPath(args.Length == 1 ? args[0] : "artifacts/invoice-questpdf");
+var output = Path.GetFullPath(args.Length == 1 ? args[0] : "artifacts/invoice-pdf");
 if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
 {
     Console.Error.WriteLine($"Output directory is not empty: {output}. Choose a new directory to retain earlier evidence.");
@@ -25,12 +24,6 @@ if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any
 
 try
 {
-    // This is an MIT-licensed open-source repository. Consumers must select the
-    // license appropriate to their use; the core library has no QuestPDF dependency.
-    QuestPDF.Settings.License = LicenseType.Community;
-    QuestPDF.Settings.UseSystemFonts = false;
-    QuestPDF.Settings.ThrowOnMissingTextGlyphs = true;
-
     using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("invoice.xml")
         ?? throw new InvalidOperationException("The official embedded CII fixture is missing.");
     using var memory = new MemoryStream();
@@ -57,24 +50,16 @@ try
         WriteJson(Path.Combine(directory, "display-data.json"), invoice);
         var xmlPath = Path.Combine(directory, "factur-x.xml");
         File.WriteAllBytes(xmlPath, bytes);
-        var basePdf = Path.Combine(directory, "invoice-base.pdf");
         var finalPdf = Path.Combine(directory, "invoice.pdf");
-        InvoiceDocument.Render(invoice, basePdf);
-        DocumentOperation.LoadFile(basePdf)
-            .AddAttachment(new DocumentOperation.DocumentAttachment
-            {
-                Key = "factur-x.xml", FilePath = xmlPath, AttachmentName = "factur-x.xml",
-                MimeType = "text/xml", Description = "Factur-X EN16931 invoice",
-                Relationship = DocumentOperation.DocumentAttachmentRelationship.Alternative,
-                CreationDate = DateTime.UtcNow, ModificationDate = DateTime.UtcNow
-            })
-            .ExtendMetadata(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "factur-x-metadata.xml")))
-            .Save(finalPdf);
+        var pdf = InvoiceDocument.Render(invoice, bytes);
+        if (!InvoicePdfRenderer.ExtractInvoice(pdf).AsSpan().SequenceEqual(bytes))
+            throw new InvalidDataException("The embedded invoice differs from the validated fixture.");
+        File.WriteAllBytes(finalPdf, pdf);
         reports.Add(new
         {
             sample = name, invoice.Number, invoice.Totals, ciiValidation = "passed",
             xmlSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-            pdfSha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(finalPdf))),
+            pdfSha256 = Convert.ToHexStringLower(SHA256.HashData(pdf)),
             pdf = Path.GetRelativePath(output, finalPdf),
             pdfA3bValidation = "unverified: run verify.py with --verapdf",
             containerAndVisibleFieldChecks = "unverified: run verify.py",
@@ -93,15 +78,15 @@ try
 
     WriteJson(Path.Combine(output, "probe-report.json"), new
     {
-        stage = "1: QuestPDF feasibility", generatedAtUtc = DateTimeOffset.UtcNow,
-        questPdfPackage = "2026.9.2", license = "Community (open-source probe only; review eligibility for each consumer)",
+        stage = "1: miPDFlib feasibility", generatedAtUtc = DateTimeOffset.UtcNow,
+        miPdfPackage = "1.9.0",
         runtime = RuntimeInformation.FrameworkDescription, os = RuntimeInformation.OSDescription,
         architecture = RuntimeInformation.ProcessArchitecture.ToString(),
         profile = "ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931",
         fixtureSha256 = fixtureHash, samples = reports,
         invalidPayableCheck = "passed: invalid CII rejected with original rule diagnostics",
         ublGeneration = "not implemented in stage 1", richInvoiceCalculator = "not implemented in stage 1",
-        mcpHost = "not implemented in stage 1", rendererDecision = "candidate; evaluate independent reports before adoption"
+        mcpHost = "not implemented in stage 1"
     });
     Console.WriteLine("Generation complete. Run verify.py on these final PDFs; generation alone does not establish PDF/A conformance.");
     return 0;

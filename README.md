@@ -360,7 +360,7 @@ The script starts `pax-invoice-mcp`, calls `generate_invoice` with
 [example-invoice.json](tools/Invoice.McpProbe/example-invoice.json) and prints
 the full path to `invoice.pdf`. Each run creates a new folder under
 `artifacts/invoices/host-files/`. To use your own invoice, append its JSON
-file path to the command. The sample uses the QuestPDF Community license.
+file path to the command. This checkout uses miPDFlib with embedded Lato fonts.
 
 ### Build and verify a local preview
 
@@ -381,7 +381,7 @@ A public release should be rebuilt from a clean, committed revision.
 To try that package with `dnx`, use an absolute output path.
 
 ```sh
-dnx pax.XRechnung.Mcp@0.1.0-preview.2 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices --questpdf-license Community
+dnx pax.XRechnung.Mcp@0.1.0-preview.3 --configfile artifacts/tool-preview/NuGet.Config --verbosity quiet -- --output-directory /absolute/path/invoices
 ```
 
 On Windows, use a Windows absolute output path. `dotnet dnx` is an equivalent
@@ -394,7 +394,7 @@ The generated NuGet configuration uses only the local feed.
 For an installed executable, choose a new tool directory.
 
 ```sh
-dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.2 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
+dotnet tool install pax.XRechnung.Mcp --version 0.1.0-preview.3 --tool-path ./artifacts/invoice-tools --configfile artifacts/tool-preview/NuGet.Config
 ./artifacts/invoice-tools/pax-invoice-mcp --help
 ./artifacts/invoice-tools/pax-invoice-mcp --version
 ```
@@ -413,17 +413,21 @@ Configure your MCP client with the installed command and an absolute output path
   "mcpServers": {
     "invoice": {
       "command": "/absolute/path/invoice-tools/pax-invoice-mcp",
-      "args": ["--output-directory", "/absolute/path/invoices", "--questpdf-license", "Community"]
+      "args": ["--output-directory", "/absolute/path/invoices"]
     }
   }
 }
 ```
 
-Choose the QuestPDF license applicable to your use. The Community default does
-not determine eligibility. Help, version, and diagnostics go to stderr. Stdout
-is reserved for MCP JSON-RPC. See the [MCP guide](tools/Invoice.McpProbe/README.md) for
-inputs, output artifacts, validation limits, and probe details.
+Help, version and diagnostics go to stderr. Stdout is reserved for MCP JSON-RPC.
+Preview 3 accepts the legacy `--questpdf-license` option with a warning and
+ignores its value. Remove the option before the next preview. See the
+[MCP guide](tools/Invoice.McpProbe/README.md) for inputs and validation limits.
 
-The tool package references the repository's existing [GPL-3.0 LICENSE](LICENSE)
-and carries third-party notices. This does not change the existing library
-package license declarations.
+## License
+
+The project is licensed under the [MIT License](LICENSE). The optional PDF
+renderer uses [miPDFlib](https://github.com/Mibuw/miPDFlib) and PdfPig
+(Apache-2.0) with embedded Lato fonts (SIL OFL 1.1). Third-party libraries,
+fonts, schemas and validation rules retain their respective licenses.
+See the [third-party notices](src/pax.XRechnung.Mcp/THIRD-PARTY-NOTICES.md).

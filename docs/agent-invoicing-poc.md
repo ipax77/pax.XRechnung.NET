@@ -1,13 +1,14 @@
-# POC: agent invoice generation with QuestPDF
+# POC: agent invoice generation with miPDFlib
 
-Status: stages 1–3 implemented and verified locally on Windows x64, including a
-scripted stdio client workflow and a [live local Gemma trial](../tools/Invoice.McpProbe/LMSTUDIO-RESULTS.md).
+Stages 1–3 were verified locally with miPDFlib on Windows x64 using a scripted
+stdio client. The [live Gemma trial](../tools/Invoice.McpProbe/LMSTUDIO-RESULTS.md)
+predates the renderer migration.
 See the [MCP host and probe](../tools/Invoice.McpProbe/README.md),
 its [recorded results](../tools/Invoice.McpProbe/RESULTS.md), the [rich generation API and probe](../tools/Invoice.GenerationProbe/README.md),
-its [recorded results](../tools/Invoice.GenerationProbe/RESULTS.md), and the earlier
-[QuestPDF feasibility results](../tools/Invoice.QuestPdfProbe/RESULTS.md).
+its [recorded results](../tools/Invoice.GenerationProbe/RESULTS.md), and the
+[miPDFlib feasibility results](../tools/Invoice.PdfProbe/RESULTS.md).
 
-Date: 2026-12-01
+Updated 2026-12-13
 
 ## Goal
 
@@ -19,8 +20,8 @@ lightweight freelancer application using its existing simplified API.
 The richer API is additive in `src/pax.XRechnung.NET/Invoicing`. Optional CII
 generation and PDF rendering live in `src/pax.XRechnung.CII` and
 `src/pax.XRechnung.Pdf`. The reproducible stage-2 runner lives under
-`tools/Invoice.GenerationProbe`. The original stage-1 experiment remains under
-`tools/Invoice.QuestPdfProbe`; its fixture projection is separate from the richer
+`tools/Invoice.GenerationProbe`. The stage-1 experiment lives under
+`tools/Invoice.PdfProbe`; its fixture projection is separate from the richer
 public API. The stdio executable lives in `src/pax.XRechnung.Mcp`, its protocol
 tests in `src/pax.XRechnung.Mcp.tests`, and its reproducible client probe in
 `tools/Invoice.McpProbe`.
@@ -30,7 +31,7 @@ tests in `src/pax.XRechnung.Mcp.tests`, and its reproducible client probe in
 | Layer | Responsibility |
 | --- | --- |
 | Invoice library | Rich invoice model, calculations, UBL mapping and serialization, validation, and code lists |
-| Optional format and rendering integrations | CII generation and QuestPDF rendering, including PDF/A-3b packaging |
+| Optional format and rendering integrations | CII generation and miPDFlib rendering, including PDF/A-3b packaging |
 | Local MCP host | Accept structured input, call the generation service, and return artifacts and actionable diagnostics |
 | BeInX | Continue providing its simplified workflow through the existing library API |
 
@@ -39,7 +40,7 @@ prices, quantities, and tax rates. Calculate totals centrally and have the XML
 writers and PDF renderer consume the same calculated invoice snapshot. Callers
 provide the business inputs; calculated totals are the engine's responsibility.
 
-Keep QuestPDF and MCP dependencies in separate integration projects so the core
+Keep miPDFlib and MCP dependencies in separate integration projects so the core
 library remains usable without them. Preserve the existing simplified public API
 and its compatibility tests.
 
@@ -72,28 +73,18 @@ POC. Broader payment methods and tax cases can follow as separate extensions.
 
 ## Staged proofs
 
-### 1. QuestPDF feasibility
+### 1. PDF feasibility
 
-Use [QuestPDF 2026.9.2](https://www.nuget.org/packages/QuestPDF/2026.9.2) in a
-small local .NET probe. Generate a readable invoice PDF/A-3b, attach a known-valid
-CII invoice, and supply matching invoice metadata and display data.
-
-Evaluate the documented PDF/A setting, attachment API, and XMP extension API.
-The [official ZUGFeRD example](https://www.questpdf.com/examples/zugferd.html)
-targets version 2.1; adapt the metadata and attachment conventions to the target
-profile rather than assuming that example establishes compatibility. Align the
-CII output with the library's existing ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931
-validation support.
-
-Record the package version, native dependencies, licensing conditions, generated
-sample, and validation results. This evaluates the local .NET process;
-browser/WASM support is not required. QuestPDF remains a candidate until the
-generated artifacts pass the checks below.
+Use [miPDFlib 1.9.0](https://www.nuget.org/packages/miPDFlib/1.9.0) in the
+[fixture probe](../tools/Invoice.PdfProbe/README.md). Render the official
+ZUGFeRD 2.3.3 / Factur-X 1.07.3 EN16931 example and a multipage variant.
+Validate the CII before attaching the exact bytes. Independently inspect
+the PDF/A-3b output, invoice content, attachment and XMP extension.
 
 ### 2. Richer invoice generation
 
 Implement a narrow path from structured invoice data through calculation to UBL,
-CII, and QuestPDF output. Demonstrate mixed VAT and fixed-amount line/document
+CII, and miPDFlib output. Demonstrate mixed VAT and fixed-amount line/document
 adjustments using the richer API, independently of the global-tax mapper.
 
 Validate the generated UBL and CII locally. Embed the exact validated CII bytes
@@ -163,16 +154,12 @@ commands, and validation reports. Report separate outcomes for:
 5. Local deployment and the agent's ability to retrieve artifacts.
 
 Record unrun checks as unverified. XML validation alone does not establish PDF/A
-or complete hybrid-invoice conformance. Adopt QuestPDF only after evaluating the
-results, deployment requirements, and applicable licensing terms. A failed
-renderer trial should leave the core invoice and MCP interfaces reusable with
-another renderer.
+or complete hybrid-invoice conformance. Keep the core invoice and MCP interfaces independent
+of the renderer.
 
 ## References
 
-- [QuestPDF document operations](https://www.questpdf.com/concepts/document-operations.html)
-- [QuestPDF document settings](https://www.questpdf.com/concepts/document-settings.html)
-- [QuestPDF ZUGFeRD example](https://www.questpdf.com/examples/zugferd.html)
-- [QuestPDF licensing](https://www.questpdf.com/license/)
+- [miPDFlib layout](https://github.com/Mibuw/miPDFlib/blob/main/docs/guide/creating-documents.md)
+- [miPDFlib Factur-X packaging](https://github.com/Mibuw/miPDFlib/blob/main/docs/guide/attachments.md)
 - [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk)
 - [veraPDF](https://verapdf.org/)

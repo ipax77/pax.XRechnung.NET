@@ -1,11 +1,28 @@
-# QuestPDF feasibility results - 2026-12-01
+# FeRD fixture rendering with miPDFlib 1.9.0
+
+Verified on 2026-12-13 with .NET 10.0.16 on Windows x64.
+
+The official fixture passed all 67 checks on one page. The stress fixture
+passed all 68 checks on three pages. Both final PDFs passed veraPDF 1.30.4
+with the PDF/A-3b profile. PdfPig and pypdf 6.21.4 recovered the exact CII
+bytes. The invalid payable amount still produced rule diagnostics.
+
+All four pages were rendered with Poppler and compared with the earlier
+output. The table now uses alternating row shading. The stress invoice
+keeps description paragraphs together and starts its second item on page
+three. The repeated headers, totals and notes were legible on both samples.
+
+See the [reproduction instructions](README.md). The following results were
+recorded before the migration and describe the former renderer.
+
+## Historical QuestPDF results from 2026-12-01
 
 Decision: **proceed with QuestPDF as the renderer candidate for stage 2**.
 The local rendering/packaging path passes the stage-1 experiment. This is not
 production adoption or completion of the full invoicing POC. Consumer licensing,
 additional platforms, rich inputs and end-to-end agent retrieval remain open.
 
-## Environment and inputs
+### Environment and inputs
 
 | Component | Tested version |
 | --- | --- |
@@ -35,7 +52,7 @@ Gross and payable are **529.87 EUR**; document charges, allowances and prepaymen
 are zero. The layout-stress fixture adds twelve German description paragraphs
 to the first item without changing amounts. It is separately validated.
 
-## Separate outcomes
+### Separate outcomes
 
 | Proof | Official sample | Layout-stress sample |
 | --- | --- | --- |
@@ -70,7 +87,7 @@ sandboxed attempt was interrupted because the HTTP test waited for its local
 loopback server; the complete run with loopback access passed. The probe builds
 with zero warnings and errors.
 
-## Retained evidence and reproduction
+### Retained evidence and reproduction
 
 Final artifacts and machine-readable reports for this run are in
 `artifacts/invoice-questpdf-verified/{official,layout-stress}/`. Each contains
@@ -106,7 +123,7 @@ This run used the same `dotnet run`, Python verifier and `pdftoppm` commands;
 the verifier received `artifacts/verapdf/cli/verapdf.bat` and the preinstalled
 Python runtime supplying pypdf 6.21.4.
 
-## Remaining proofs
+### Remaining proofs
 
 Stage 2 must supply the decimal-rich input model and central calculated
 snapshot, mixed-VAT fractional quantities/prices, line/document discounts and

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using pax.XRechnung.Mcp;
-using QuestPDF.Infrastructure;
 
 return await RunAsync(args);
 
@@ -13,12 +12,10 @@ static async Task<int> RunAsync(string[] arguments)
     var version = typeof(ArtifactStore).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
         .InformationalVersion.Split('+')[0];
     const string usage = """
-        pax-invoice-mcp --output-directory <path> [--questpdf-license <license>]
+        pax-invoice-mcp --output-directory <path>
 
         Local invoice MCP server using stdin/stdout. Diagnostics are written to stderr.
         --output-directory  Directory for generated invoice artifacts (required).
-        --questpdf-license  Community, Professional, Enterprise, or Evaluation.
-                            Defaults to Community; choose the license applicable to your use.
         --help              Show this help on stderr and exit.
         --version           Show the package version on stderr and exit.
         """;
@@ -36,7 +33,7 @@ static async Task<int> RunAsync(string[] arguments)
     }
 
     string? outputDirectory = null;
-    var license = LicenseType.Community;
+    string[] legacyLicenses = ["Community", "Professional", "Enterprise", "Evaluation"];
     var licenseSpecified = false;
     for (var index = 0; index < arguments.Length; index++)
     {
@@ -60,14 +57,13 @@ static async Task<int> RunAsync(string[] arguments)
         }
         else
         {
-            if (licenseSpecified ||
-                !Enum.GetNames<LicenseType>().Contains(value, StringComparer.OrdinalIgnoreCase) ||
-                !Enum.TryParse(value, ignoreCase: true, out license))
+            if (licenseSpecified || !legacyLicenses.Contains(value, StringComparer.OrdinalIgnoreCase))
             {
-                await Console.Error.WriteLineAsync("Specify --questpdf-license at most once as Community, Professional, Enterprise, or Evaluation.");
+                await Console.Error.WriteLineAsync("Invalid or repeated --questpdf-license. Remove this obsolete option.");
                 return 2;
             }
             licenseSpecified = true;
+            await Console.Error.WriteLineAsync("Warning: --questpdf-license is deprecated and ignored. Remove it before the next preview.");
         }
     }
 
@@ -79,10 +75,6 @@ static async Task<int> RunAsync(string[] arguments)
 
     try
     {
-        QuestPDF.Settings.License = license;
-        QuestPDF.Settings.UseSystemFonts = false;
-        QuestPDF.Settings.ThrowOnMissingTextGlyphs = true;
-
         var store = new ArtifactStore(outputDirectory);
         var endpoint = new McpEndpoint(new InvoiceToolService(store), store);
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings

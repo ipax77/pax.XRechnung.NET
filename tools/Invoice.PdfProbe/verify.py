@@ -267,7 +267,7 @@ def verify_sample(directory: Path, require_multipage: bool, verapdf: str | None,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", nargs="?", type=Path, default=Path("artifacts/invoice-questpdf"))
+    parser.add_argument("output", nargs="?", type=Path, default=Path("artifacts/invoice-pdf"))
     parser.add_argument("--verapdf", help="Path to the veraPDF CLI; omitted checks remain unverified")
     args = parser.parse_args()
     results = [verify_sample(args.output / sample, sample == "layout-stress", args.verapdf)

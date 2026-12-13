@@ -1,4 +1,24 @@
-# Stage 2 results - 2026-12-01
+# Invoice generation with miPDFlib 1.9.0
+
+Verified on 2026-12-13 with .NET 10.0.16 on Windows x64.
+
+| Sample | Pages | Independent checks | veraPDF 1.30.4 PDF/A-3b |
+| --- | ---: | ---: | --- |
+| Mixed VAT | 2 | 324/324 | Passed |
+| Line charge | 2 | 332/332 | Passed |
+| Layout stress | 3 | 324/324 | Passed |
+
+All three invoices passed UBL and CII validation. PdfPig and pypdf 6.21.4
+recovered the exact validated XML. All seven rendered pages were compared
+with the previous output. Page counts were unchanged, with alternating row
+shading and different line breaks. The stress sample retained all twelve
+paragraphs in order. The invalid input produced diagnostics without invoice
+artifacts.
+
+See the [reproduction instructions](README.md). The following results were
+recorded before the migration and describe the former renderer.
+
+## Historical QuestPDF results from 2026-12-01
 
 Status: **implemented and verified for the documented POC scope on Windows x64**.
 Structured inputs now produce a calculated snapshot, locally validated UBL/CII,
@@ -6,7 +26,7 @@ and a readable PDF/A-3b container containing the exact validated CII. The later
 [stage-3 results](../Invoice.McpProbe/RESULTS.md) cover the stdio MCP host and
 scripted client retrieval demonstration.
 
-## Calculation and XML outcomes
+### Calculation and XML outcomes
 
 The representative input has fractional quantities/prices, a line allowance,
 two VAT rates and four document adjustments. Expected values are independently
@@ -42,7 +62,7 @@ high-precision VAT immediately below a half-cent threshold, and large inputs
 whose intermediate decimal rounding would otherwise change the result by a
 cent. Explicit monetary limits protect cent precision during aggregation.
 
-## PDF and consistency outcomes
+### PDF and consistency outcomes
 
 | Check | Mixed VAT | Line charge | Layout stress |
 | --- | --- | --- | --- |
@@ -68,7 +88,7 @@ numeric columns cannot hide missing words.
 These are separate XML, PDF/A, selected container-metadata and content-agreement
 checks, not a blanket claim of complete hybrid-invoice certification.
 
-## Validation and regression coverage
+### Validation and regression coverage
 
 Full suite: **161 passed, 0 failed, 0 skipped** (106 existing tests and 55 new
 rich-invoice tests). Solution and generation-probe builds have zero warnings
@@ -89,7 +109,7 @@ input and actionable report, and writes no XML or PDF. The built-in invalid
 case reports `INV-REQUIRED` at `Number` and `INV-UNSUPPORTED-VAT` at
 `Lines[0].Vat`.
 
-## Versions and retained evidence
+### Versions and retained evidence
 
 Tested with SDK 11.0.100 targeting .NET 10, runtime 10.0.15, Windows x64 build
 26300, QuestPDF 2026.9.2, bundled Lato fonts, pypdf 6.21.4 and veraPDF 1.30.4

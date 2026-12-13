@@ -86,7 +86,7 @@ breakdown rate. Both original spellings survive. Imported invoices never go
 through the calculator. See [fixture results](compatibility-0.5.0.md).
 
 BeInX keeps its existing editor, PDF and finalization limits. The optional
-`pax.XRechnung.Pdf` project uses QuestPDF for attachment and PdfPig for
+`pax.XRechnung.Pdf` project uses miPDFlib for rendering and attachment and PdfPig for
 `InvoicePdfRenderer.ExtractInvoice`. Extraction requires one factur-x.xml and
 returns the original bytes. Validate before relying on extracted XML. The MCP
 host uses the shared validator with its existing two formats. No PDF engine

@@ -170,6 +170,8 @@ round-trip preserves the original business terms.
 
 ## Combined release checks
 
+These historical checks predate the miPDFlib migration. See the [current PDF results](../tools/Invoice.GenerationProbe/RESULTS.md).
+
 - `dotnet test pax.XRechnung.NET.sln -c Release` passed 311 library and 24 MCP tests.
 - [Browser probe](../tools/Validator.WasmProbe/README.md) passed 25 cases twice
   offline with no requests. The [generation probe](../tools/Invoice.GenerationProbe/README.md)
